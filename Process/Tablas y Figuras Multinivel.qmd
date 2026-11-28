@@ -8,7 +8,7 @@ editor: visual
 
 # Librerías 
 ```{r}
-pacman::p_load(dplyr, purrr, tidyr, here, haven, lme4, marginaleffects, performance, flextable, officer, modelsummary)
+pacman::p_load(dplyr, purrr, tidyr, here, haven, lme4, marginaleffects, performance, flextable, officer)
 ```
 
 ### Funciones
@@ -130,10 +130,18 @@ estrellas <- function(p) {
 }
 ```
 
-
 # MODELOS M2
 
+### OR intervalos de confianza
+
 ```{r}
+estrellas <- function(p) {
+  case_when(p < .001 ~ "***",
+            p < .01  ~ "**",
+            p < .05  ~ "*",
+            TRUE     ~ "")
+}
+
 coef_m2 <- map_dfr(cohortes, function(co) {
   cf <- summary(MODELOS[[co]]$M2)$coefficients
   tibble(
@@ -151,14 +159,32 @@ coef_m2 <- map_dfr(cohortes, function(co) {
     estrella = estrellas(p)
   )
 
-coef_m2
-
 ```
 
-###
+### AME
 
 ```{r}
+ame_m2 <- map_dfr(cohortes, function(co) {
+  m        <- MODELOS[[co]]$M2
+  datos    <- zap_labels(m@frame)
+  vars_cwc <- grep("_cwc$", names(fixef(m)), value = TRUE)
 
+  ame_bin  <- avg_comparisons(m, newdata = datos, re.form = NA,
+                              variables = list(libro = c(0, 1), nivel_educ = c(0, 1), Sexo = c(0, 1)))
+  ame_cont <- avg_slopes(m, newdata = datos, re.form = NA, variables = vars_cwc)
+
+  bind_rows(as.data.frame(ame_bin), as.data.frame(ame_cont)) %>%
+    transmute(cohorte = co,
+              termino = term,
+              ame     = 100 * estimate,
+              ame_lo  = 100 * conf.low,
+              ame_hi  = 100 * conf.high)
+})
+```
+
+### Etiquetas
+
+```{r}
 etiquetas_vars <- c(
   "libro"                  = "Libros en el hogar (muchos)",
   "nivel_educ"             = "Educación de los padres (universitaria)",
@@ -172,32 +198,123 @@ etiquetas_vars <- c(
 
 fmt_or  <- function(or, lo, hi, est) paste0(fmt2(or), est, " [", fmt2(lo), ", ", fmt2(hi), "]")
 fmt_ame <- function(a, lo, hi) sprintf("%.1f [%.1f, %.1f]", a, lo, hi)
-
 ```
+
+### Cuerpo de la Tabla
 
 ```{r}
-m2 <- setNames(map(cohortes, ~ MODELOS[[.x]]$M2), etiq[cohortes])
-
-tabla5_or <- modelsummary(
-  m2,
-  exponentiate = TRUE,
-  estimate     = "{estimate}{stars} [{conf.low}, {conf.high}]",
-  statistic    = NULL,
-  stars        = c("*" = .05, "**" = .01, "***" = .001),
-  coef_map     = etiquetas_vars,
-  gof_map      = c("nobs", "r2.marginal"),
-  output       = "flextable"
-)
-
-tabla5_or
+cuerpo_t5 <- coef_m2 %>%
+  left_join(ame_m2, by = c("cohorte", "termino")) %>%
+  mutate(celda = if_else(is.na(ame),
+                         fmt_or(or, lo, hi, estrella),
+                         paste0(fmt_or(or, lo, hi, estrella), "\n", fmt_ame(ame, ame_lo, ame_hi))),
+         Variable = etiquetas_vars[termino],
+         cohorte  = etiq[cohorte]) %>%
+  select(Variable, cohorte, celda) %>%
+  pivot_wider(names_from = cohorte, values_from = celda, values_fill = "N/D") %>%
+  arrange(match(Variable, etiquetas_vars))
 ```
 
+### Pie de Tabla
 
+```{r}
+pie_t5 <- map_dfr(cohortes, function(co) {
+  m <- MODELOS[[co]]$M2
+  tibble(cohorte              = etiq[[co]],
+         `τ₀₀ (M2)`           = fmt2(as.numeric(VarCorr(m)$id_colegio)),
+         `N estudiantes (M2)` = as.character(nobs(m)),
+         `N escuelas (M2)`    = as.character(ngrps(m)[["id_colegio"]]),
+         `R² marginal (M2)`   = fmt_sc(r2_nakagawa(m)$R2_marginal))
+}) %>%
+  pivot_longer(-cohorte, names_to = "Variable") %>%
+  pivot_wider(names_from = cohorte, values_from = value)
+```
 
+### Unir y Exportar
 
+```{r}
+tabla5 <- bind_rows(cuerpo_t5, pie_t5)
 
+nota5 <- paste0(
+  "Razones de momios (OR) de modelos logísticos multinivel (estudiantes en escuelas) con intercepto aleatorio y sin ponderadores; ",
+  "la variable dependiente es esperar votar (1 = sí). En cada celda, la primera línea muestra el OR con su intervalo de confianza de Wald al 95% entre corchetes; ",
+  "la segunda, el efecto marginal promedio (AME) en puntos porcentuales con su intervalo de confianza al 95% (método delta) entre corchetes. ",
+  "El AME es el cambio promedio en la probabilidad predicha de esperar votar, calculado solo con efectos fijos (intercepto aleatorio en 0) y promediado sobre los estudiantes del modelo: ",
+  "en las variables dicotómicas es el contraste de 0 a 1 y en las continuas el cambio por unidad. ",
+  "Libros en el hogar (muchos = 1), educación de los padres (universitaria = 1) y sexo (hombre = 1) son dicotómicas. ",
+  "cwc = variable centrada en la media de su escuela. τ₀₀ = varianza del intercepto aleatorio; R² marginal según Nakagawa y Schielzeth. ",
+  "N/D = variable no disponible en la cohorte.")
 
+guardar_tabla_apa(tabla5, 5, "Modelo con experiencias escolares individuales (M2), por cohorte",
+                  nota5, "tabla5_M2_por_cohorte.docx")
+```
 
+#MODELOS M3
+
+### Resultados M3
+
+```{r}
+res_m3 <- map_dfr(cohortes, function(co) {
+  modelos_m3 <- MODELOS[[co]][grep("^M3_", names(MODELOS[[co]]))]
+
+  imap_dfr(modelos_m3, function(m, nombre) {
+    v   <- grep("_gmc$", names(fixef(m)), value = TRUE)
+    cf  <- summary(m)$coefficients[v, ]
+    ame <- avg_slopes(m, newdata = zap_labels(m@frame), re.form = NA, variables = v)
+
+    tibble(
+      cohorte  = co,
+      modelo   = nombre,
+      variable = v,
+      or       = exp(cf[["Estimate"]]),
+      lo       = exp(cf[["Estimate"]] - 1.96 * cf[["Std. Error"]]),
+      hi       = exp(cf[["Estimate"]] + 1.96 * cf[["Std. Error"]]),
+      estrella = estrellas(cf[["Pr(>|z|)"]]),
+      ame      = 100 * ame$estimate,
+      ame_lo   = 100 * ame$conf.low,
+      ame_hi   = 100 * ame$conf.high
+    )
+  })
+})
+
+```
+
+### Etiquetas
+
+```{r}
+etiquetas_esc <- c(
+  "clima_aula_escuela_gmc"        = "Clima de aula de la escuela (gmc)",
+  "tasa_voto_escuela_gmc"         = "Tasa de voto de la escuela (gmc, por 10 pp)",
+  "tasa_asamblea_escuela_gmc"     = "Tasa de asambleas de la escuela (gmc, por 10 pp)",
+  "perp_aprendizaje_voto_esc_gmc" = "Aprendizaje sobre el voto de la escuela (gmc, por 10 pp)"
+)
+```
+
+### Armar tabla 
+
+```{r}
+tabla6 <- res_m3 %>%
+  mutate(celda    = paste0(fmt_or(or, lo, hi, estrella), "\n", fmt_ame(ame, ame_lo, ame_hi)),
+         Variable = etiquetas_esc[variable],
+         cohorte  = etiq[cohorte]) %>%
+  select(Variable, cohorte, celda) %>%
+  pivot_wider(names_from = cohorte, values_from = celda, values_fill = "N/D") %>%
+  arrange(match(Variable, etiquetas_esc))
+```
+
+### Exportar 
+
+```{r}
+nota6 <- paste0(
+  "Cada variable de escuela se incorpora por separado a M2 (modelos M3). En cada celda, la primera línea muestra el OR con su intervalo de confianza de Wald al 95% entre corchetes; ",
+  "la segunda, el efecto marginal promedio (AME) en puntos porcentuales con su intervalo de confianza al 95% (método delta) entre corchetes. ",
+  "El AME es el cambio promedio en la probabilidad predicha de esperar votar, calculado solo con efectos fijos (intercepto aleatorio en 0) y promediado sobre los estudiantes del modelo, ",
+  "por unidad de la variable: por punto de la escala de clima y por cada 10 puntos porcentuales en las tasas y el aprendizaje de la escuela. ",
+  "gmc = variable centrada en la media general. N/D = variable no disponible en la cohorte.")
+
+guardar_tabla_apa(tabla6, 6, "Variables de escuela agregadas a M2 (modelos M3), por cohorte",
+                  nota6, "tabla6_M3_escuela.docx")
+```
 
 
 
