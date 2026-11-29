@@ -1,0 +1,308 @@
+---
+title: "Model_Logit_PACES"
+author: "Benjamín Zavala"
+format: html
+editor: visual
+---
+
+### Librería
+
+```{r}
+pacman::p_load(dplyr, purrr, here, haven, lme4, sjPlot, flextable, officer)
+```
+
+### Bases de datos
+
+```{r}
+PACES_2019 <- readRDS(here("output","Filtro_PACES", "data_proc", "proc_filtro_PACES_2019.rds"))
+```
+
+# Funciones
+
+### ANOVA
+
+```{r}
+comparar_pendiente_aleatoria <- function(m_fijo, m_aleat, cohorte, pendiente) {
+  prueba <- anova(m_fijo, m_aleat)
+  tibble(
+    Cohorte   = cohorte,
+    Pendiente = pendiente,
+    AIC_fijo  = prueba$AIC[1],  AIC_aleat = prueba$AIC[2],
+    BIC_fijo  = prueba$BIC[1],  BIC_aleat = prueba$BIC[2],
+    Chisq     = prueba$Chisq[2],
+    Df        = prueba$Df[2],
+    p_valor   = prueba$`Pr(>Chisq)`[2],
+    singular  = isSingular(m_aleat)
+  )
+}
+```
+
+### Tablas de intensidad
+
+```{r}
+# Exporta una tabla (data frame) a un archivo Word
+exportar_tabla_word <- function(tabla, ruta) {
+  ft <- flextable::flextable(tabla) %>% flextable::theme_box() %>% flextable::autofit()
+  doc <- officer::read_docx()
+  doc <- flextable::body_add_flextable(doc, ft)
+  print(doc, target = ruta)
+}
+
+ruta_modelos <- here::here("output","Filtro_PACES", "Modelos_logit")
+if (!dir.exists(ruta_modelos)) dir.create(ruta_modelos, recursive = TRUE)
+```
+
+### Convergencia
+
+```{r}
+revisar_modelos <- function() {
+  modelos <- mget(ls(pattern = "^M[0-4]", envir = .GlobalEnv), envir = .GlobalEnv)
+  purrr::imap_dfr(modelos, function(m, nombre) {
+    avisos <- unlist(m@optinfo$conv$lme4$messages)
+    tibble(
+      modelo   = nombre,
+      nobs     = nobs(m),
+      singular = isSingular(m),
+      aviso    = if (is.null(avisos)) "ninguno" else paste(avisos, collapse = " | "),
+      se_max   = round(max(summary(m)$coefficients[, "Std. Error"]), 3)
+    )
+  })
+}
+```
+
+### Ajuste
+
+```{r}
+ctrl_bobyqa <- glmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 2e5))
+```
+
+### Modelos
+
+```{r}
+
+rm(list = ls(pattern = "^M[0-4]"))
+
+M0 <- glmer(
+  voto ~ 1 + (1 | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M1 <- glmer(
+  voto ~ libro + nivel_educ + Sexo + (1 | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M1_a <- glmer(
+  voto ~ libro + nivel_educ + Sexo + (1 + libro | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M1_b <- glmer(
+  voto ~ libro + nivel_educ + Sexo + (1 + nivel_educ | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M2 <- glmer(
+  voto ~ libro + nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M3_a <- glmer(
+  voto ~ libro + nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+    clima_aula_escuela_gmc + (1 | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M3_b <- glmer(
+  voto ~ libro + nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+    tasa_voto_escuela_gmc + (1 | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M3_c <- glmer(
+  voto ~ libro + nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+    tasa_asamblea_escuela_gmc + (1 | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+# Interacciones con variables de escuela
+M4_a1 <- glmer(
+  voto ~ libro * clima_aula_escuela_gmc +
+    nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + libro | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M4_b1 <- glmer(
+  voto ~ nivel_educ * clima_aula_escuela_gmc +
+    libro + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + nivel_educ | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M4_a2 <- glmer(
+  voto ~ libro * tasa_voto_escuela_gmc +
+    nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + libro | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M4_b2 <- glmer(
+  voto ~ nivel_educ * tasa_voto_escuela_gmc +
+    libro + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + nivel_educ | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M4_c1 <- glmer(
+  voto ~ libro * tasa_asamblea_escuela_gmc +
+    nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + libro | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M4_c2 <- glmer(
+  voto ~ nivel_educ * tasa_asamblea_escuela_gmc +
+    libro + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + nivel_educ | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+# Interacciones con variables individuales centradas (CWC)
+M4_d1 <- glmer(
+  voto ~ libro * indice_aula_ind_cwc +
+    nivel_educ + Sexo + participacion_voto_cwc + asamblea_cwc + (1 + libro | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M4_d2 <- glmer(
+  voto ~ nivel_educ * indice_aula_ind_cwc +
+    libro + Sexo + participacion_voto_cwc + asamblea_cwc + (1 + nivel_educ | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M4_e1 <- glmer(
+  voto ~ libro * participacion_voto_cwc +
+    nivel_educ + Sexo + indice_aula_ind_cwc + asamblea_cwc + (1 + libro | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M4_e2 <- glmer(
+  voto ~ nivel_educ * participacion_voto_cwc +
+    libro + Sexo + indice_aula_ind_cwc + asamblea_cwc + (1 + nivel_educ | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M4_f1 <- glmer(
+  voto ~ libro * asamblea_cwc +
+    nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + (1 + libro | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+M4_f2 <- glmer(
+  voto ~ nivel_educ * asamblea_cwc +
+    libro + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + (1 + nivel_educ | id_colegio),
+  data = PACES_2019,
+  family = binomial, control = ctrl_bobyqa
+)
+
+```
+
+```{r}
+conv_PACES_2019 <- revisar_modelos() %>%
+  mutate(cohorte = "PACES_2019", .before = 1)
+
+print(conv_CIVED_1999, n = Inf, width = Inf)
+```
+
+#### Guardar modelos rds
+
+```{r}
+
+dir.create(here("output","Filtro_PACES", "modelos_rds"), showWarnings = FALSE)
+
+saveRDS(mget(ls(pattern = "^M[0-4]")),
+        here("output","Filtro_PACES", "modelos_rds", "modelos_filtro_PACES_2019.rds"))
+
+```
+
+#### Tabla modelos
+
+```{r}
+
+etiquetas <- c(
+  "M0: Vacío",
+  "M1: Nivel 1",
+  "M1_a: Pend. aleat. (libro)",
+  "M1_b: Pend. aleat. (nivel_educ)",
+  "M2: + Controles centrados",
+  "M3_a: + Clima aula (escuela)",
+  "M3_b: + Tasa voto (escuela)",
+  "M3_c: + Tasa asamblea (escuela)",
+  "M4_a1: Libro x Clima aula",
+  "M4_b1: Nivel educ x Clima aula",
+  "M4_a2: Libro x Tasa voto",
+  "M4_b2: Nivel educ x Tasa voto",
+  "M4_c1: Libro x Tasa asamblea",
+  "M4_c2: Nivel educ x Tasa asamblea",
+  "M4_d1: Libro x Clima aula (ind)",
+  "M4_d2: Nivel educ x Clima aula (ind)",
+  "M4_e1: Libro x Participación voto (ind)",
+  "M4_e2: Nivel educ x Participación voto (ind)",
+  "M4_f1: Libro x Asamblea (ind)",
+  "M4_f2: Nivel educ x Asamblea (ind)"
+)
+
+archivo_docx <- here::here("output","Principal", "Modelos_logit", "modelos_PACES_2019_completo_glm.doc")
+
+tab_model(
+  M0, M1, M1_a, M1_b, M2, M3_a, M3_b, M3_c,
+  M4_a1, M4_b1, M4_a2, M4_b2, M4_c1, M4_c2, M4_d1, M4_d2, M4_e1, M4_e2, M4_f1, M4_f2,
+  show.re.var = TRUE,
+  show.icc    = TRUE,
+  show.r2     = TRUE,
+  show.ci     = FALSE,
+  show.p      = FALSE,
+  p.style     = "stars",
+  dv.labels   = etiquetas,
+  file        = archivo_docx
+)
+
+```
+
+#### Test ANOVA
+
+```{r}
+anova_PACES_2019 <- dplyr::bind_rows(
+  comparar_pendiente_aleatoria(M1, M1_a, "PACES_2019", "libro"),
+  comparar_pendiente_aleatoria(M1, M1_b, "PACES_2019", "nivel_educ")
+)
+```
+
+```{r}
+tabla_anova_pendientes_logit <- dplyr::bind_rows(
+  anova_CIVED_1999, anova_ICCS_2009, anova_ICCS_2016, anova_PACES_2019
+)
+
+exportar_tabla_word(
+  tabla_anova_pendientes_logit,
+  file.path(ruta_modelos, "anova_pendientes_aleatorias_logit.docx")
+)
+```
+
+
+
+

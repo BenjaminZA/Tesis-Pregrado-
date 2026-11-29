@@ -24,13 +24,13 @@ pacman::p_load(tidyverse,
 
 ```{r}
 
-CIVED_1999 <- read_sav("../input/data/cs_chlf2.sav")
+CIVED_1999 <- read_sav("../../input/data/cs_chlf2.sav")
 
-ICCS_2009 <- read_sav("../input/data/ISGCHLC2.sav")
+ICCS_2009 <- read_sav("../../input/data/ISGCHLC2.sav")
 
-ICCS_2016 <- read_sas("../input/data/isgchlc3.sas7bdat")
+ICCS_2016 <- read_sas("../../input/data/isgchlc3.sas7bdat")
 
-PACES_2019 <- read_excel("../input/data/Base_Final_Estudiantes_1644_20_01_2020.v2+posoct.xlsx")
+PACES_2019 <- read_excel("../../input/data/Base_Final_Estudiantes_1644_20_01_2020.v2+posoct.xlsx")
 
 #PACES_2019 <- PACES_2019 %>% 
   #filter(!as.Date(FECHA2) %in% as.Date(c("2019-10-20", "2019-10-29", "2019-11-05",
@@ -859,13 +859,13 @@ print(resultado_aula_2019$total$std.alpha)
 
 ```{r}
 
-proc_PACES_2019 <- proc_PACES_2019 %>% 
-  rename (participacion_voto = P3)
-
 proc_ICCS_2009 <- proc_ICCS_2009 %>%  
   rename (participacion_voto = P3)
 
 proc_ICCS_2016 <- proc_ICCS_2016 %>%  
+  rename (participacion_voto = P3)
+
+proc_PACES_2019 <- proc_PACES_2019 %>% 
   rename (participacion_voto = P3)
 
 ```
@@ -874,13 +874,13 @@ proc_ICCS_2016 <- proc_ICCS_2016 %>%
 
 ```{r}
 
-proc_PACES_2019 <- proc_PACES_2019 %>% 
-  rename (asamblea = P5)
-
 proc_ICCS_2009 <- proc_ICCS_2009 %>%  
   rename (asamblea= P5)
 
 proc_ICCS_2016 <- proc_ICCS_2016 %>%  
+  rename (asamblea = P5)
+
+proc_PACES_2019 <- proc_PACES_2019 %>% 
   rename (asamblea = P5)
 
 ```
@@ -960,9 +960,9 @@ proc_PACES_2019 <- proc_PACES_2019 %>% centrar_gran_media(vars_clima) %>%
 
 ```{r}
 
-saveRDS(proc_CIVED_1999, "../output/data_procesada/proc_CIVED_1999.rds")
-saveRDS(proc_ICCS_2009,  "../output/data_procesada/proc_ICCS_2009.rds")
-saveRDS(proc_ICCS_2016,  "../output/data_procesada/proc_ICCS_2016.rds")
-saveRDS(proc_PACES_2019,  "../output/data_procesada/proc_PACES_2019.rds")
+saveRDS(proc_CIVED_1999, "../../output/data_procesada/proc_CIVED_1999.rds")
+saveRDS(proc_ICCS_2009,  "../../output/data_procesada/proc_ICCS_2009.rds")
+saveRDS(proc_ICCS_2016,  "../../output/data_procesada/proc_ICCS_2016.rds")
+saveRDS(proc_PACES_2019,  "../../output/data_procesada/proc_PACES_2019.rds")
 
 ```

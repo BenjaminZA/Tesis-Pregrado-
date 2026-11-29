@@ -15,10 +15,10 @@ pacman::p_load(dplyr, purrr, here, haven, lme4, sjPlot, flextable, officer)
 
 ```{r}
 
-CIVED_1999 <- readRDS(here("output", "data_procesada", "proc_CIVED_1999.rds"))
-ICCS_2009  <- readRDS(here("output", "data_procesada", "proc_ICCS_2009.rds"))
-ICCS_2016  <- readRDS(here("output", "data_procesada", "proc_ICCS_2016.rds"))
-PACES_2019 <- readRDS(here("output", "data_procesada", "proc_PACES_2019.rds"))
+CIVED_1999 <- readRDS(here("output","Principal", "data_procesada", "proc_CIVED_1999.rds"))
+ICCS_2009  <- readRDS(here("output","Principal", "data_procesada", "proc_ICCS_2009.rds"))
+ICCS_2016  <- readRDS(here("output","Principal", "data_procesada", "proc_ICCS_2016.rds"))
+PACES_2019 <- readRDS(here("output","Principal", "data_procesada", "proc_PACES_2019.rds"))
 
 
 ```
@@ -63,10 +63,9 @@ exportar_tabla_word <- function(tabla, ruta) {
   print(doc, target = ruta)
 }
 
-ruta_modelos <- here::here("output", "Modelos_logit")
+ruta_modelos <- here::here("output","Principal", "Modelos_logit")
 if (!dir.exists(ruta_modelos)) dir.create(ruta_modelos, recursive = TRUE)
 ```
-
 
 ### Función de convergencia entre bases
 
@@ -91,13 +90,6 @@ revisar_modelos <- function() {
 ```{r}
 ctrl_bobyqa <- glmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 2e5))
 ```
-
-```{r}
-d <- readRDS(here("output", "data_procesada", "proc_CIVED_1999.rds"))
-table(voto = d$voto, useNA = "ifany")
-table(nivel_educ = d$nivel_educ, useNA = "ifany")
-```
-
 
 ### CIVED 1999
 
@@ -223,10 +215,9 @@ print(conv_CIVED_1999, n = Inf, width = Inf)
 dir.create(here("output", "modelos_rds"), showWarnings = FALSE)
 
 saveRDS(mget(ls(pattern = "^M[0-4]")),
-        here("output", "modelos_rds", "modelos_CIVED_1999.rds"))
+        here("output","Principal", "modelos_rds", "modelos_CIVED_1999.rds"))
 
 ```
-
 
 #### Tabla modelo
 
@@ -435,7 +426,7 @@ print(conv_CIVED_1999, n = Inf, width = Inf)
 dir.create(here("output", "modelos_rds"), showWarnings = FALSE)
 
 saveRDS(mget(ls(pattern = "^M[0-4]")),
-        here("output", "modelos_rds", "modelos_ICCS_2009.rds"))
+        here("output","Principal", "modelos_rds", "modelos_ICCS_2009.rds"))
 
 ```
 
@@ -684,7 +675,7 @@ print(conv_CIVED_1999, n = Inf, width = Inf)
 dir.create(here("output", "modelos_rds"), showWarnings = FALSE)
 
 saveRDS(mget(ls(pattern = "^M[0-4]")),
-        here("output", "modelos_rds", "modelos_ICCS_2016.rds"))
+        here("output","Principal", "modelos_rds", "modelos_ICCS_2016.rds"))
 
 ```
 
@@ -906,7 +897,7 @@ print(conv_CIVED_1999, n = Inf, width = Inf)
 dir.create(here("output", "modelos_rds"), showWarnings = FALSE)
 
 saveRDS(mget(ls(pattern = "^M[0-4]")),
-        here("output", "modelos_rds", "modelos_PACES_2019.rds"))
+        here("output","Principal", "modelos_rds", "modelos_PACES_2019.rds"))
 
 ```
 
@@ -937,7 +928,7 @@ etiquetas <- c(
   "M4_f2: Nivel educ x Asamblea (ind)"
 )
 
-archivo_docx <- here::here("output", "Modelos_logit", "modelos_PACES_2019_completo_glm.doc")
+archivo_docx <- here::here("output","Principal", "Modelos_logit", "modelos_PACES_2019_completo_glm.doc")
 
 tab_model(
   M0, M1, M1_a, M1_b, M2, M3_a, M3_b, M3_c,
@@ -988,4 +979,3 @@ exportar_tabla_word(
 )
 
 ```
-

@@ -14,12 +14,12 @@ pacman::p_load(dplyr, here, haven, lme4, broom.mixed, marginaleffects,
 # Carga de los modelos
 
 ```{r}
-modelos_cived <- readRDS(here("output", "modelos_rds", "modelos_CIVED_1999.rds"))
-modelos_09    <- readRDS(here("output", "modelos_rds", "modelos_ICCS_2009.rds"))
-modelos_16    <- readRDS(here("output", "modelos_rds", "modelos_ICCS_2016.rds"))
-modelos_19    <- readRDS(here("output", "modelos_rds", "modelos_PACES_2019.rds"))
+modelos_cived <- readRDS(here("output","Principal", "modelos_rds", "modelos_CIVED_1999.rds"))
+modelos_09    <- readRDS(here("output","Principal", "modelos_rds", "modelos_ICCS_2009.rds"))
+modelos_16    <- readRDS(here("output","Principal", "modelos_rds", "modelos_ICCS_2016.rds"))
+modelos_19    <- readRDS(here("output","Principal", "modelos_rds", "modelos_PACES_2019.rds"))
 
-dir_out <- here("output", "modelos_escrito")
+dir_out <- here("output","Principal", "modelos_escrito")
 dir.create(dir_out, showWarnings = FALSE, recursive = TRUE)
 ```
 
@@ -304,7 +304,7 @@ modelsummary(m4_19,
              output       = file.path(dir_out, "tabla7_M4_PACES_2019.docx"))
 ```
 
-###
+### 
 
 ```{r}
 interacciones <- c(
@@ -398,5 +398,3 @@ tabla7
 
 save_as_docx(flextable(tabla7), path = file.path(dir_out, "tabla7_M4_interacciones.docx"))
 ```
-
-
