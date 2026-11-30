@@ -225,7 +225,6 @@ M4_f2 <- glmer(
 conv_PACES_2019 <- revisar_modelos() %>%
   mutate(cohorte = "PACES_2019", .before = 1)
 
-print(conv_CIVED_1999, n = Inf, width = Inf)
 ```
 
 #### Guardar modelos rds
@@ -266,7 +265,7 @@ etiquetas <- c(
   "M4_f2: Nivel educ x Asamblea (ind)"
 )
 
-archivo_docx <- here::here("output","Principal", "Modelos_logit", "modelos_PACES_2019_completo_glm.doc")
+archivo_docx <- here::here("output","Filtro_PACES", "Modelos_logit", "modelos_filtro_PACES_2019_completo_glm.doc")
 
 tab_model(
   M0, M1, M1_a, M1_b, M2, M3_a, M3_b, M3_c,
@@ -293,8 +292,7 @@ anova_PACES_2019 <- dplyr::bind_rows(
 ```
 
 ```{r}
-tabla_anova_pendientes_logit <- dplyr::bind_rows(
-  anova_CIVED_1999, anova_ICCS_2009, anova_ICCS_2016, anova_PACES_2019
+tabla_anova_pendientes_logit <- dplyr::bind_rows(anova_PACES_2019
 )
 
 exportar_tabla_word(

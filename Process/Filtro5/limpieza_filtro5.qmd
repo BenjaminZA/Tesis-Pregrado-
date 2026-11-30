@@ -1,0 +1,133 @@
+---
+title: "Limpieza Filtro5"
+format: html
+editor: visual
+---
+
+# LIBRERÍAS
+
+```{r}
+pacman::p_load(dplyr, here, haven)
+```
+
+# BASES DE DATOS
+
+```{r}
+CIVED_1999 <- readRDS(here("output", "data_procesada", "proc_CIVED_1999.rds"))
+ICCS_2009  <- readRDS(here("output", "data_procesada", "proc_ICCS_2009.rds"))
+ICCS_2016  <- readRDS(here("output", "data_procesada", "proc_ICCS_2016.rds"))
+PACES_2019 <- readRDS(here("output", "data_procesada", "proc_PACES_2019.rds"))
+```
+
+# FILTRO ESCUELAS
+
+## CIVED 1999
+
+```{r}
+vars_cived <- c("voto", "libro", "nivel_educ", "Sexo",
+                "indice_aula_ind_cwc", "aprendizaje_voto_cwc")
+
+conteo_cived <- CIVED_1999 %>%
+  filter(if_all(all_of(vars_cived), ~ !is.na(.x))) %>%
+  count(id_colegio, name = "n_completos")
+
+escuelas_validas_cived <- conteo_cived %>%
+  filter(n_completos >= 5) %>%
+  pull(id_colegio)
+
+CIVED_1999_f <- CIVED_1999 %>%
+  filter(id_colegio %in% escuelas_validas_cived)
+```
+
+## ICCS 2009
+
+```{r}
+vars_09 <- c("voto", "libro", "nivel_educ", "Sexo",
+             "indice_aula_ind_cwc", "participacion_voto_cwc", "asamblea_cwc")
+
+conteo_09 <- ICCS_2009 %>%
+  filter(if_all(all_of(vars_09), ~ !is.na(.x))) %>%
+  count(id_colegio, name = "n_completos")
+
+escuelas_validas_09 <- conteo_09 %>%
+  filter(n_completos >= 5) %>%
+  pull(id_colegio)
+
+ICCS_2009_f <- ICCS_2009 %>%
+  filter(id_colegio %in% escuelas_validas_09)
+```
+
+## ICCS 2016
+
+```{r}
+vars_16 <- c("voto", "libro", "nivel_educ", "Sexo",
+             "indice_aula_ind_cwc", "participacion_voto_cwc", "asamblea_cwc",
+             "aprendizaje_voto_cwc")
+
+conteo_16 <- ICCS_2016 %>%
+  filter(if_all(all_of(vars_16), ~ !is.na(.x))) %>%
+  count(id_colegio, name = "n_completos")
+
+escuelas_validas_16 <- conteo_16 %>%
+  filter(n_completos >= 5) %>%
+  pull(id_colegio)
+
+ICCS_2016_f <- ICCS_2016 %>%
+  filter(id_colegio %in% escuelas_validas_16)
+```
+
+## PACES 2019
+
+```{r}
+vars_paces <- c("voto", "libro", "nivel_educ", "Sexo",
+                "indice_aula_ind_cwc", "participacion_voto_cwc", "asamblea_cwc")
+
+conteo_paces <- PACES_2019 %>%
+  filter(if_all(all_of(vars_paces), ~ !is.na(.x))) %>%
+  count(id_colegio, name = "n_completos")
+
+escuelas_validas_paces <- conteo_paces %>%
+  filter(n_completos >= 5) %>%
+  pull(id_colegio)
+
+PACES_2019_f <- PACES_2019 %>%
+  filter(id_colegio %in% escuelas_validas_paces)
+```
+
+# CENTRADO A LA GRAN MEDIA (GMC)
+
+```{r}
+centrar_gran_media <- function(datos, variables, factor = 1, id_escuela = "id_colegio") {
+  for (var in variables) {
+    if (!var %in% names(datos)) next
+    x <- as.numeric(datos[[var]])
+    por_escuela <- tapply(x, datos[[id_escuela]], function(z) z[!is.na(z)][1])
+    gran_media  <- mean(por_escuela, na.rm = TRUE)
+    datos[[paste0(var, "_gmc")]] <- (x - gran_media) * factor
+  }
+  datos
+}
+
+vars_clima <- "clima_aula_escuela"
+vars_prop  <- c("tasa_voto_escuela", "tasa_asamblea_escuela", "perp_aprendizaje_voto_esc")
+
+CIVED_1999_f <- CIVED_1999_f %>% centrar_gran_media(vars_clima) %>%
+  centrar_gran_media(vars_prop, factor = 10)
+ICCS_2009_f  <- ICCS_2009_f  %>% centrar_gran_media(vars_clima) %>%
+  centrar_gran_media(vars_prop, factor = 10)
+ICCS_2016_f  <- ICCS_2016_f  %>% centrar_gran_media(vars_clima) %>%
+  centrar_gran_media(vars_prop, factor = 10)
+PACES_2019_f <- PACES_2019_f %>% centrar_gran_media(vars_clima) %>%
+  centrar_gran_media(vars_prop, factor = 10)
+```
+
+# GUARDAR BASES DE DATOS
+
+```{r}
+dir.create(here("output", "Filtro5", "data_proc"), showWarnings = FALSE, recursive = TRUE)
+
+saveRDS(CIVED_1999_f, here("output", "Filtro5", "data_proc", "proc_filtro5_CIVED_1999.rds"))
+saveRDS(ICCS_2009_f,  here("output", "Filtro5", "data_proc", "proc_filtro5_ICCS_2009.rds"))
+saveRDS(ICCS_2016_f,  here("output", "Filtro5", "data_proc", "proc_filtro5_ICCS_2016.rds"))
+saveRDS(PACES_2019_f, here("output", "Filtro5", "data_proc", "proc_filtro5_PACES_2019.rds"))
+```

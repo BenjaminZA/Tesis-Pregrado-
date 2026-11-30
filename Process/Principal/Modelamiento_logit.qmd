@@ -23,16 +23,6 @@ PACES_2019 <- readRDS(here("output","Principal", "data_procesada", "proc_PACES_2
 
 ```
 
-```{r}
-
-cohortes <- c("CIVED_1999","ICCS_2009","ICCS_2016","PACES_2019")
-
-bases <- lapply(setNames(cohortes, cohortes), function(co)
-  readRDS(here("output","data_procesada", paste0("proc_", co, ".rds"))))
-
-
-```
-
 #### Función Anova Test
 
 ```{r}
@@ -63,8 +53,10 @@ exportar_tabla_word <- function(tabla, ruta) {
   print(doc, target = ruta)
 }
 
-ruta_modelos <- here::here("output","Principal", "Modelos_logit")
-if (!dir.exists(ruta_modelos)) dir.create(ruta_modelos, recursive = TRUE)
+ruta_modelos <- here::here("output", "Principal", "Modelos_logit")
+ruta_rds     <- here::here("output", "Principal", "modelos_rds")
+dir.create(ruta_modelos, showWarnings = FALSE, recursive = TRUE)
+dir.create(ruta_rds, showWarnings = FALSE, recursive = TRUE)
 ```
 
 ### Función de convergencia entre bases
@@ -212,10 +204,8 @@ print(conv_CIVED_1999, n = Inf, width = Inf)
 
 ```{r}
 
-dir.create(here("output", "modelos_rds"), showWarnings = FALSE)
-
 saveRDS(mget(ls(pattern = "^M[0-4]")),
-        here("output","Principal", "modelos_rds", "modelos_CIVED_1999.rds"))
+        file.path(ruta_rds, "modelos_CIVED_1999.rds"))
 
 ```
 
@@ -241,7 +231,7 @@ etiquetas <- c(
   "M4_d2: Nivel educ x Aprendizaje voto (ind)"
 )
 
-archivo_docx <- here::here("output", "Modelos_logit", "modelos_CIVED_1999_completo_glm.doc")
+archivo_docx <- file.path(ruta_modelos, "modelos_CIVED_1999_completo_glm.doc")
 
 tab_model(
   M0, M1, M1_a, M1_b, M2, M3_a, M3_b,
@@ -416,17 +406,15 @@ M4_f2 <- glmer(
 conv_ICCS_2009 <- revisar_modelos() %>%
   mutate(cohorte = "ICCS_2009", .before = 1)
 
-print(conv_CIVED_1999, n = Inf, width = Inf)
+print(conv_ICCS_2009, n = Inf, width = Inf)
 ```
 
 #### Guardar modelos rds
 
 ```{r}
 
-dir.create(here("output", "modelos_rds"), showWarnings = FALSE)
-
 saveRDS(mget(ls(pattern = "^M[0-4]")),
-        here("output","Principal", "modelos_rds", "modelos_ICCS_2009.rds"))
+        file.path(ruta_rds, "modelos_ICCS_2009.rds"))
 
 ```
 
@@ -456,7 +444,7 @@ etiquetas <- c(
   "M4_f2: Nivel educ x Asamblea (ind)"
 )
 
-archivo_docx <- here::here("output", "Modelos_logit", "modelos_ICCS_2009_completo_glm.doc")
+archivo_docx <- file.path(ruta_modelos, "modelos_ICCS_2009_completo_glm.doc")
 
 tab_model(
   M0, M1, M1_a, M1_b, M2, M3_a, M3_b, M3_c,
@@ -665,17 +653,15 @@ M4_h2 <- glmer(
 conv_ICCS_2016 <- revisar_modelos() %>%
   mutate(cohorte = "ICCS_2016", .before = 1)
 
-print(conv_CIVED_1999, n = Inf, width = Inf)
+print(conv_ICCS_2016, n = Inf, width = Inf)
 ```
 
 #### Guardar modelos rds
 
 ```{r}
 
-dir.create(here("output", "modelos_rds"), showWarnings = FALSE)
-
 saveRDS(mget(ls(pattern = "^M[0-4]")),
-        here("output","Principal", "modelos_rds", "modelos_ICCS_2016.rds"))
+        file.path(ruta_rds, "modelos_ICCS_2016.rds"))
 
 ```
 
@@ -711,7 +697,7 @@ etiquetas <- c(
   "M4_h2: Nivel educ x Aprendizaje voto (ind)"
 )
 
-archivo_docx <- here::here("output", "Modelos_logit", "modelos_ICCS_2016_completo_glm.doc")
+archivo_docx <- file.path(ruta_modelos, "modelos_ICCS_2016_completo_glm.doc")
 
 tab_model(
   M0, M1, M1_a, M1_b, M2, M3_a, M3_b, M3_c, M3_d,
@@ -887,17 +873,15 @@ M4_f2 <- glmer(
 conv_PACES_2019 <- revisar_modelos() %>%
   mutate(cohorte = "PACES_2019", .before = 1)
 
-print(conv_CIVED_1999, n = Inf, width = Inf)
+print(conv_PACES_2019, n = Inf, width = Inf)
 ```
 
 #### Guardar modelos rds
 
 ```{r}
 
-dir.create(here("output", "modelos_rds"), showWarnings = FALSE)
-
 saveRDS(mget(ls(pattern = "^M[0-4]")),
-        here("output","Principal", "modelos_rds", "modelos_PACES_2019.rds"))
+        file.path(ruta_rds, "modelos_PACES_2019.rds"))
 
 ```
 
@@ -928,7 +912,7 @@ etiquetas <- c(
   "M4_f2: Nivel educ x Asamblea (ind)"
 )
 
-archivo_docx <- here::here("output","Principal", "Modelos_logit", "modelos_PACES_2019_completo_glm.doc")
+archivo_docx <- file.path(ruta_modelos, "modelos_PACES_2019_completo_glm.doc")
 
 tab_model(
   M0, M1, M1_a, M1_b, M2, M3_a, M3_b, M3_c,
