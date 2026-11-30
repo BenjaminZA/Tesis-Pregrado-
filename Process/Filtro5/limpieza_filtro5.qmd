@@ -13,10 +13,10 @@ pacman::p_load(dplyr, here, haven)
 # BASES DE DATOS
 
 ```{r}
-CIVED_1999 <- readRDS(here("output", "data_procesada", "proc_CIVED_1999.rds"))
-ICCS_2009  <- readRDS(here("output", "data_procesada", "proc_ICCS_2009.rds"))
-ICCS_2016  <- readRDS(here("output", "data_procesada", "proc_ICCS_2016.rds"))
-PACES_2019 <- readRDS(here("output", "data_procesada", "proc_PACES_2019.rds"))
+CIVED_1999 <- readRDS(here("output","Principal", "data_procesada", "proc_CIVED_1999.rds"))
+ICCS_2009  <- readRDS(here("output","Principal", "data_procesada", "proc_ICCS_2009.rds"))
+ICCS_2016  <- readRDS(here("output","Principal", "data_procesada", "proc_ICCS_2016.rds"))
+PACES_2019 <- readRDS(here("output","Principal", "data_procesada", "proc_PACES_2019.rds"))
 ```
 
 # FILTRO ESCUELAS

@@ -1,0 +1,135 @@
+---
+title: "Limpieza VD continua"
+format: html
+editor: visual
+---
+
+# LIBRERÍAS
+
+```{r}
+pacman::p_load(dplyr, here, haven, readxl, mirt)
+```
+
+# BASES ORIGINALES (SOLO ÍTEMS DE VOTO)
+
+```{r}
+voto_CIVED_1999 <- read_sav(here("input", "data", "cs_chlf2.sav")) %>%
+  select(id = ID, M1 = CS5M1, M2 = CS5M2) %>%
+  zap_labels()
+
+voto_ICCS_2009 <- read_sav(here("input", "data", "ISGCHLC2.sav")) %>%
+  select(id = IDSTUD, M1 = IS2P32B, M2 = IS2P32C, M3 = IS2P32A) %>%
+  zap_labels()
+
+voto_ICCS_2016 <- read_sas(here("input", "data", "isgchlc3.sas7bdat")) %>%
+  select(id = IDSTUD, M1 = IS3G31B, M2 = IS3G31C, M3 = IS3G31A) %>%
+  zap_labels()
+
+voto_PACES_2019 <- read_excel(here("input", "data", "Base_Final_Estudiantes_1644_20_01_2020.v2+posoct.xlsx")) %>%
+  select(id = FOLIO, M1 = P31B, M2 = P31C, M3 = P31A)
+```
+
+# LIMPIEZA NA Y ORIENTACIÓN
+
+```{r}
+# CIVED: 1 = desde luego no ... 4 = sin duda (no se invierte)
+voto_CIVED_1999 <- voto_CIVED_1999 %>%
+  mutate(across(c(M1, M2), ~ if_else(.x %in% 1:4, .x, NA)))
+
+# ICCS: 1 = sin duda ... 4 = desde luego no (se invierte)
+voto_ICCS_2009 <- voto_ICCS_2009 %>%
+  mutate(across(c(M1, M2, M3), ~ if_else(.x %in% 1:4, 5 - .x, NA)))
+
+voto_ICCS_2016 <- voto_ICCS_2016 %>%
+  mutate(across(c(M1, M2, M3), ~ if_else(.x %in% 1:4, 5 - .x, NA)))
+
+# PACES: 1 = seguro no ... 3 = seguro sí (no se invierte)
+voto_PACES_2019 <- voto_PACES_2019 %>%
+  mutate(across(c(M1, M2, M3), ~ if_else(.x %in% 1:3, .x, NA)))
+```
+
+# VOTO CONTINUO: PROMEDIO EN PUNTAJE Z
+
+```{r}
+voto_CIVED_1999 <- voto_CIVED_1999 %>%
+  mutate(voto_prom   = rowMeans(select(., M1, M2)),
+         voto_prom_z = (voto_prom - mean(voto_prom, na.rm = TRUE)) / sd(voto_prom, na.rm = TRUE))
+
+voto_ICCS_2009 <- voto_ICCS_2009 %>%
+  mutate(voto_prom   = rowMeans(select(., M1, M2, M3)),
+         voto_prom_z = (voto_prom - mean(voto_prom, na.rm = TRUE)) / sd(voto_prom, na.rm = TRUE))
+
+voto_ICCS_2016 <- voto_ICCS_2016 %>%
+  mutate(voto_prom   = rowMeans(select(., M1, M2, M3)),
+         voto_prom_z = (voto_prom - mean(voto_prom, na.rm = TRUE)) / sd(voto_prom, na.rm = TRUE))
+
+voto_PACES_2019 <- voto_PACES_2019 %>%
+  mutate(voto_prom   = rowMeans(select(., M1, M2, M3)),
+         voto_prom_z = (voto_prom - mean(voto_prom, na.rm = TRUE)) / sd(voto_prom, na.rm = TRUE))
+```
+
+# VOTO CONTINUO: VARIABLE LATENTE (MODELO DE RESPUESTA GRADUADA) EN PUNTAJE Z
+
+```{r}
+items_CIVED_1999 <- voto_CIVED_1999 %>% filter(if_all(c(M1, M2), ~ !is.na(.x)))
+grm_CIVED_1999   <- mirt(select(items_CIVED_1999, M1, M2),
+                         mirt.model("F = 1-2\nCONSTRAIN = (1-2, a1)"),
+                         itemtype = "graded")
+items_CIVED_1999$voto_lat   <- fscores(grm_CIVED_1999, method = "EAP")[, 1]
+items_CIVED_1999$voto_lat_z <- (items_CIVED_1999$voto_lat - mean(items_CIVED_1999$voto_lat)) / sd(items_CIVED_1999$voto_lat)
+
+items_ICCS_2009 <- voto_ICCS_2009 %>% filter(if_all(c(M1, M2, M3), ~ !is.na(.x)))
+grm_ICCS_2009   <- mirt(select(items_ICCS_2009, M1, M2, M3), 1, itemtype = "graded")
+items_ICCS_2009$voto_lat   <- fscores(grm_ICCS_2009, method = "EAP")[, 1]
+items_ICCS_2009$voto_lat_z <- (items_ICCS_2009$voto_lat - mean(items_ICCS_2009$voto_lat)) / sd(items_ICCS_2009$voto_lat)
+
+items_ICCS_2016 <- voto_ICCS_2016 %>% filter(if_all(c(M1, M2, M3), ~ !is.na(.x)))
+grm_ICCS_2016   <- mirt(select(items_ICCS_2016, M1, M2, M3), 1, itemtype = "graded")
+items_ICCS_2016$voto_lat   <- fscores(grm_ICCS_2016, method = "EAP")[, 1]
+items_ICCS_2016$voto_lat_z <- (items_ICCS_2016$voto_lat - mean(items_ICCS_2016$voto_lat)) / sd(items_ICCS_2016$voto_lat)
+
+items_PACES_2019 <- voto_PACES_2019 %>% filter(if_all(c(M1, M2, M3), ~ !is.na(.x)))
+grm_PACES_2019   <- mirt(select(items_PACES_2019, M1, M2, M3), 1, itemtype = "graded")
+items_PACES_2019$voto_lat   <- fscores(grm_PACES_2019, method = "EAP")[, 1]
+items_PACES_2019$voto_lat_z <- (items_PACES_2019$voto_lat - mean(items_PACES_2019$voto_lat)) / sd(items_PACES_2019$voto_lat)
+
+voto_CIVED_1999 <- voto_CIVED_1999 %>% left_join(select(items_CIVED_1999, id, voto_lat, voto_lat_z), by = "id")
+voto_ICCS_2009  <- voto_ICCS_2009  %>% left_join(select(items_ICCS_2009,  id, voto_lat, voto_lat_z), by = "id")
+voto_ICCS_2016  <- voto_ICCS_2016  %>% left_join(select(items_ICCS_2016,  id, voto_lat, voto_lat_z), by = "id")
+voto_PACES_2019 <- voto_PACES_2019 %>% left_join(select(items_PACES_2019, id, voto_lat, voto_lat_z), by = "id")
+```
+
+# UNIÓN CON LAS BASES PRINCIPALES
+
+```{r}
+CIVED_1999 <- readRDS(here("output", "Principal", "data_procesada", "proc_CIVED_1999.rds")) %>%
+  mutate(id = as.character(zap_labels(id))) %>%
+  left_join(voto_CIVED_1999 %>% mutate(id = as.character(id)) %>% select(id, voto_prom, voto_prom_z, voto_lat, voto_lat_z),
+            by = "id")
+
+ICCS_2009 <- readRDS(here("output", "Principal", "data_procesada", "proc_ICCS_2009.rds")) %>%
+  mutate(id = as.character(zap_labels(id))) %>%
+  left_join(voto_ICCS_2009 %>% mutate(id = as.character(id)) %>% select(id, voto_prom, voto_prom_z, voto_lat, voto_lat_z),
+            by = "id")
+
+ICCS_2016 <- readRDS(here("output", "Principal", "data_procesada", "proc_ICCS_2016.rds")) %>%
+  mutate(id = as.character(zap_labels(id))) %>%
+  left_join(voto_ICCS_2016 %>% mutate(id = as.character(id)) %>% select(id, voto_prom, voto_prom_z, voto_lat, voto_lat_z),
+            by = "id")
+
+PACES_2019 <- readRDS(here("output", "Principal", "data_procesada", "proc_PACES_2019.rds")) %>%
+  mutate(id = as.character(zap_labels(id))) %>%
+  left_join(voto_PACES_2019 %>% mutate(id = as.character(id)) %>% select(id, voto_prom, voto_prom_z, voto_lat, voto_lat_z),
+            by = "id")
+```
+
+# GUARDAR BASES DE DATOS
+
+```{r}
+dir.create(here("output", "VD_Continua", "data_proc"), showWarnings = FALSE, recursive = TRUE)
+
+saveRDS(CIVED_1999, here("output", "VD_Continua", "data_proc", "proc_CIVED_1999.rds"))
+saveRDS(ICCS_2009,  here("output", "VD_Continua", "data_proc", "proc_ICCS_2009.rds"))
+saveRDS(ICCS_2016,  here("output", "VD_Continua", "data_proc", "proc_ICCS_2016.rds"))
+saveRDS(PACES_2019, here("output", "VD_Continua", "data_proc", "proc_PACES_2019.rds"))
+```
