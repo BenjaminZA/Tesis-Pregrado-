@@ -1,0 +1,333 @@
+---
+title: "Tablas Filtro5"
+format: html
+editor: visual
+---
+
+# Librerías
+
+```{r}
+pacman::p_load(dplyr, tidyr, here, haven, lme4, broom.mixed, marginaleffects,
+               modelsummary, flextable, officer)
+```
+
+# Carga de los modelos
+
+```{r}
+modelos_cived <- readRDS(here("output", "Filtro5", "Modelos.rds", "modelos_CIVED_1999.rds"))
+modelos_09    <- readRDS(here("output", "Filtro5", "Modelos.rds", "modelos_ICCS_2009.rds"))
+modelos_16    <- readRDS(here("output", "Filtro5", "Modelos.rds", "modelos_ICCS_2016.rds"))
+modelos_19    <- readRDS(here("output", "Filtro5", "Modelos.rds", "modelos_PACES_2019.rds"))
+
+dir_out <- here("output", "Filtro5", "Modelos_escrito")
+dir.create(dir_out, showWarnings = FALSE, recursive = TRUE)
+```
+
+# Opciones comunes
+
+```{r}
+estrellas <- c("*" = .05, "**" = .01, "***" = .001)
+
+etiquetas_vars <- c(
+  "libro"                         = "Libros en el hogar (muchos)",
+  "nivel_educ"                    = "Educación de los padres (universitaria)",
+  "Sexo"                          = "Sexo (hombre)",
+  "indice_aula_ind_cwc"           = "Clima de aula, individual (cwc)",
+  "participacion_voto_cwc"        = "Participación en votaciones, individual (cwc)",
+  "asamblea_cwc"                  = "Participación en asambleas, individual (cwc)",
+  "aprendizaje_voto_cwc"          = "Aprendizaje sobre el voto, individual (cwc)",
+  "clima_aula_escuela_gmc"        = "Clima de aula de la escuela (gmc)",
+  "tasa_voto_escuela_gmc"         = "Tasa de voto de la escuela (gmc, por 10 pp)",
+  "tasa_asamblea_escuela_gmc"     = "Tasa de asambleas de la escuela (gmc, por 10 pp)",
+  "perp_aprendizaje_voto_esc_gmc" = "Aprendizaje sobre el voto de la escuela (gmc, por 10 pp)",
+  "(Intercept)"                   = "Intercepto"
+)
+```
+
+# Tabla ICC (M0)
+
+```{r}
+tau_cived <- VarCorr(modelos_cived$M0)$id_colegio[1]
+tau_09    <- VarCorr(modelos_09$M0)$id_colegio[1]
+tau_16    <- VarCorr(modelos_16$M0)$id_colegio[1]
+tau_19    <- VarCorr(modelos_19$M0)$id_colegio[1]
+
+residual <- rep(pi^2 / 3, 4)
+
+tabla_icc <- data.frame(
+  Cohorte       = c("CIVED 1999", "ICCS 2009", "ICCS 2016", "PACES 2019"),
+  tau00         = c(tau_cived, tau_09, tau_16, tau_19),
+  N_estudiantes = c(nobs(modelos_cived$M0), nobs(modelos_09$M0),
+                    nobs(modelos_16$M0),    nobs(modelos_19$M0)),
+  N_escuelas    = c(ngrps(modelos_cived$M0), ngrps(modelos_09$M0),
+                    ngrps(modelos_16$M0),    ngrps(modelos_19$M0))
+)
+
+tabla_icc$ICC   <- tabla_icc$tau00 / (tabla_icc$tau00 + residual)
+tabla_icc$tau00 <- round(tabla_icc$tau00, 2)
+tabla_icc$ICC   <- round(tabla_icc$ICC, 2)
+
+tabla_icc
+
+save_as_docx(flextable(tabla_icc), path = file.path(dir_out, "tabla_ICC_M0.docx"))
+```
+
+# Tabla 5. Modelo M2
+
+## OR
+
+```{r}
+m2 <- list("CIVED 1999" = modelos_cived$M2,
+           "ICCS 2009"  = modelos_09$M2,
+           "ICCS 2016"  = modelos_16$M2,
+           "PACES 2019" = modelos_19$M2)
+
+escuelas_m2 <- data.frame(
+  term         = "N escuelas",
+  "CIVED 1999" = as.character(ngrps(modelos_cived$M2)[["id_colegio"]]),
+  "ICCS 2009"  = as.character(ngrps(modelos_09$M2)[["id_colegio"]]),
+  "ICCS 2016"  = as.character(ngrps(modelos_16$M2)[["id_colegio"]]),
+  "PACES 2019" = as.character(ngrps(modelos_19$M2)[["id_colegio"]]),
+  check.names  = FALSE
+)
+
+modelsummary(m2,
+             exponentiate = TRUE,
+             fmt          = 2,
+             estimate     = "{estimate}{stars} [{conf.low}, {conf.high}]",
+             statistic    = NULL,
+             stars        = estrellas,
+             coef_map     = etiquetas_vars,
+             gof_map      = c("nobs", "r2.marginal"),
+             add_rows     = escuelas_m2,
+             output       = file.path(dir_out, "tabla5_M2_OR.docx"))
+```
+
+## AME
+
+```{r}
+ame_m2_cived <- avg_comparisons(modelos_cived$M2,
+                                newdata = zap_labels(modelos_cived$M2@frame), re.form = NA,
+                                variables = list(libro = 0:1, nivel_educ = 0:1, Sexo = 0:1,
+                                                 indice_aula_ind_cwc = 1, aprendizaje_voto_cwc = 1))
+
+ame_m2_09 <- avg_comparisons(modelos_09$M2,
+                             newdata = zap_labels(modelos_09$M2@frame), re.form = NA,
+                             variables = list(libro = 0:1, nivel_educ = 0:1, Sexo = 0:1,
+                                              indice_aula_ind_cwc = 1, participacion_voto_cwc = 1,
+                                              asamblea_cwc = 1))
+
+ame_m2_16 <- avg_comparisons(modelos_16$M2,
+                             newdata = zap_labels(modelos_16$M2@frame), re.form = NA,
+                             variables = list(libro = 0:1, nivel_educ = 0:1, Sexo = 0:1,
+                                              indice_aula_ind_cwc = 1, participacion_voto_cwc = 1,
+                                              asamblea_cwc = 1, aprendizaje_voto_cwc = 1))
+
+ame_m2_19 <- avg_comparisons(modelos_19$M2,
+                             newdata = zap_labels(modelos_19$M2@frame), re.form = NA,
+                             variables = list(libro = 0:1, nivel_educ = 0:1, Sexo = 0:1,
+                                              indice_aula_ind_cwc = 1, participacion_voto_cwc = 1,
+                                              asamblea_cwc = 1))
+
+modelsummary(list("CIVED 1999" = ame_m2_cived, "ICCS 2009"  = ame_m2_09,
+                  "ICCS 2016"  = ame_m2_16,    "PACES 2019" = ame_m2_19),
+             fmt       = function(x) sprintf("%.1f", 100 * x),
+             estimate  = "{estimate} [{conf.low}, {conf.high}]",
+             statistic = NULL,
+             shape     = term ~ model,
+             coef_map  = etiquetas_vars,
+             gof_map   = NA,
+             output    = file.path(dir_out, "tabla5_M2_AME.docx"))
+```
+
+# Tabla 6. Modelos M3 (variables de escuela)
+
+```{r}
+m3 <- list(
+  "CIVED 1999 | Clima de aula de la escuela"  = modelos_cived$M3_a,
+  "CIVED 1999 | Aprendizaje voto escuela"     = modelos_cived$M3_b,
+  "ICCS 2009 | Clima de aula de la escuela"   = modelos_09$M3_a,
+  "ICCS 2009 | Tasa de voto escuela"          = modelos_09$M3_b,
+  "ICCS 2009 | Tasa de asambleas escuela"     = modelos_09$M3_c,
+  "ICCS 2016 | Clima de aula de la escuela"   = modelos_16$M3_a,
+  "ICCS 2016 | Tasa de voto escuela"          = modelos_16$M3_b,
+  "ICCS 2016 | Tasa de asambleas escuela"     = modelos_16$M3_c,
+  "ICCS 2016 | Aprendizaje voto escuela"      = modelos_16$M3_d,
+  "PACES 2019 | Clima de aula de la escuela"  = modelos_19$M3_a,
+  "PACES 2019 | Tasa de voto escuela"         = modelos_19$M3_b,
+  "PACES 2019 | Tasa de asambleas escuela"    = modelos_19$M3_c
+)
+
+vars_escuela <- c("clima_aula_escuela_gmc", "tasa_voto_escuela_gmc",
+                  "tasa_asamblea_escuela_gmc", "perp_aprendizaje_voto_esc_gmc")
+mapa_escuela <- setNames(rep("Variable de escuela", length(vars_escuela)), vars_escuela)
+
+orden_esc <- c("Clima de aula de la escuela", "Tasa de voto escuela",
+               "Tasa de asambleas escuela", "Aprendizaje voto escuela")
+```
+
+## OR
+
+```{r}
+tabla6_or <- modelsummary(m3,
+                          exponentiate = TRUE,
+                          fmt          = 2,
+                          estimate     = "{estimate}{stars} [{conf.low}, {conf.high}]",
+                          statistic    = NULL,
+                          stars        = estrellas,
+                          coef_map     = mapa_escuela,
+                          gof_map      = NA,
+                          output       = "data.frame") %>%
+  select(-any_of(c("part", "term", "statistic"))) %>%
+  pivot_longer(everything(), names_to = "modelo", values_to = "valor") %>%
+  separate(modelo, into = c("cohorte", "variable"), sep = " \\| ") %>%
+  pivot_wider(names_from = cohorte, values_from = valor, values_fill = "N/D") %>%
+  mutate(variable = factor(variable, levels = orden_esc)) %>%
+  arrange(variable)
+
+n_m3 <- data.frame(
+  variable     = c("N estudiantes", "N escuelas"),
+  "CIVED 1999" = as.character(c(nobs(modelos_cived$M3_a), ngrps(modelos_cived$M3_a)[["id_colegio"]])),
+  "ICCS 2009"  = as.character(c(nobs(modelos_09$M3_a),    ngrps(modelos_09$M3_a)[["id_colegio"]])),
+  "ICCS 2016"  = as.character(c(nobs(modelos_16$M3_a),    ngrps(modelos_16$M3_a)[["id_colegio"]])),
+  "PACES 2019" = as.character(c(nobs(modelos_19$M3_a),    ngrps(modelos_19$M3_a)[["id_colegio"]])),
+  check.names  = FALSE
+)
+
+tabla6_or <- tabla6_or %>%
+  mutate(variable = as.character(variable)) %>%
+  bind_rows(n_m3)
+
+tabla6_or
+
+save_as_docx(flextable(tabla6_or), path = file.path(dir_out, "tabla6_M3_OR.docx"))
+```
+
+## AME
+
+```{r}
+ame_m3 <- list(
+  "CIVED 1999 | Clima de aula de la escuela" = avg_comparisons(modelos_cived$M3_a, newdata = zap_labels(modelos_cived$M3_a@frame), re.form = NA, variables = list(clima_aula_escuela_gmc = 1)),
+  "CIVED 1999 | Aprendizaje voto escuela"    = avg_comparisons(modelos_cived$M3_b, newdata = zap_labels(modelos_cived$M3_b@frame), re.form = NA, variables = list(perp_aprendizaje_voto_esc_gmc = 1)),
+  "ICCS 2009 | Clima de aula de la escuela"  = avg_comparisons(modelos_09$M3_a, newdata = zap_labels(modelos_09$M3_a@frame), re.form = NA, variables = list(clima_aula_escuela_gmc = 1)),
+  "ICCS 2009 | Tasa de voto escuela"         = avg_comparisons(modelos_09$M3_b, newdata = zap_labels(modelos_09$M3_b@frame), re.form = NA, variables = list(tasa_voto_escuela_gmc = 1)),
+  "ICCS 2009 | Tasa de asambleas escuela"    = avg_comparisons(modelos_09$M3_c, newdata = zap_labels(modelos_09$M3_c@frame), re.form = NA, variables = list(tasa_asamblea_escuela_gmc = 1)),
+  "ICCS 2016 | Clima de aula de la escuela"  = avg_comparisons(modelos_16$M3_a, newdata = zap_labels(modelos_16$M3_a@frame), re.form = NA, variables = list(clima_aula_escuela_gmc = 1)),
+  "ICCS 2016 | Tasa de voto escuela"         = avg_comparisons(modelos_16$M3_b, newdata = zap_labels(modelos_16$M3_b@frame), re.form = NA, variables = list(tasa_voto_escuela_gmc = 1)),
+  "ICCS 2016 | Tasa de asambleas escuela"    = avg_comparisons(modelos_16$M3_c, newdata = zap_labels(modelos_16$M3_c@frame), re.form = NA, variables = list(tasa_asamblea_escuela_gmc = 1)),
+  "ICCS 2016 | Aprendizaje voto escuela"     = avg_comparisons(modelos_16$M3_d, newdata = zap_labels(modelos_16$M3_d@frame), re.form = NA, variables = list(perp_aprendizaje_voto_esc_gmc = 1)),
+  "PACES 2019 | Clima de aula de la escuela" = avg_comparisons(modelos_19$M3_a, newdata = zap_labels(modelos_19$M3_a@frame), re.form = NA, variables = list(clima_aula_escuela_gmc = 1)),
+  "PACES 2019 | Tasa de voto escuela"        = avg_comparisons(modelos_19$M3_b, newdata = zap_labels(modelos_19$M3_b@frame), re.form = NA, variables = list(tasa_voto_escuela_gmc = 1)),
+  "PACES 2019 | Tasa de asambleas escuela"   = avg_comparisons(modelos_19$M3_c, newdata = zap_labels(modelos_19$M3_c@frame), re.form = NA, variables = list(tasa_asamblea_escuela_gmc = 1))
+)
+
+tabla6_ame <- modelsummary(ame_m3,
+                           fmt       = function(x) sprintf("%.1f", 100 * x),
+                           estimate  = "{estimate} [{conf.low}, {conf.high}]",
+                           statistic = NULL,
+                           coef_map  = mapa_escuela,
+                           gof_map   = NA,
+                           output    = "data.frame") %>%
+  select(-any_of(c("part", "term", "statistic", "contrast"))) %>%
+  pivot_longer(everything(), names_to = "modelo", values_to = "AME") %>%
+  separate(modelo, into = c("cohorte", "variable"), sep = " \\| ") %>%
+  pivot_wider(names_from = cohorte, values_from = AME, values_fill = "N/D") %>%
+  mutate(variable = factor(variable, levels = orden_esc)) %>%
+  arrange(variable)
+
+tabla6_ame
+
+save_as_docx(flextable(tabla6_ame), path = file.path(dir_out, "tabla6_M3_AME.docx"))
+```
+
+# Tabla 7. Interacciones (M4)
+
+```{r}
+interacciones <- c(
+  "libro:clima_aula_escuela_gmc",        "nivel_educ:clima_aula_escuela_gmc",
+  "libro:tasa_voto_escuela_gmc",         "nivel_educ:tasa_voto_escuela_gmc",
+  "libro:tasa_asamblea_escuela_gmc",     "nivel_educ:tasa_asamblea_escuela_gmc",
+  "libro:perp_aprendizaje_voto_esc_gmc", "nivel_educ:perp_aprendizaje_voto_esc_gmc",
+  "libro:indice_aula_ind_cwc",           "nivel_educ:indice_aula_ind_cwc",
+  "libro:participacion_voto_cwc",        "nivel_educ:participacion_voto_cwc",
+  "libro:asamblea_cwc",                  "nivel_educ:asamblea_cwc",
+  "libro:aprendizaje_voto_cwc",          "nivel_educ:aprendizaje_voto_cwc"
+)
+mapa_interaccion <- setNames(rep("Interacción", length(interacciones)), interacciones)
+
+m4_todos <- list(
+  "CIVED 1999 | Libros | Clima de aula (esc)"          = modelos_cived$M4_a1,
+  "CIVED 1999 | Educ. padres | Clima de aula (esc)"    = modelos_cived$M4_b1,
+  "CIVED 1999 | Libros | Aprendizaje voto (esc)"       = modelos_cived$M4_a2,
+  "CIVED 1999 | Educ. padres | Aprendizaje voto (esc)" = modelos_cived$M4_b2,
+  "CIVED 1999 | Libros | Clima de aula (ind)"          = modelos_cived$M4_c1,
+  "CIVED 1999 | Educ. padres | Clima de aula (ind)"    = modelos_cived$M4_c2,
+  "CIVED 1999 | Libros | Aprendizaje voto (ind)"       = modelos_cived$M4_d1,
+  "CIVED 1999 | Educ. padres | Aprendizaje voto (ind)" = modelos_cived$M4_d2,
+  "ICCS 2009 | Libros | Clima de aula (esc)"           = modelos_09$M4_a1,
+  "ICCS 2009 | Educ. padres | Clima de aula (esc)"     = modelos_09$M4_b1,
+  "ICCS 2009 | Libros | Votaciones (esc)"              = modelos_09$M4_a2,
+  "ICCS 2009 | Educ. padres | Votaciones (esc)"        = modelos_09$M4_b2,
+  "ICCS 2009 | Libros | Asambleas (esc)"               = modelos_09$M4_c1,
+  "ICCS 2009 | Educ. padres | Asambleas (esc)"         = modelos_09$M4_c2,
+  "ICCS 2009 | Libros | Clima de aula (ind)"           = modelos_09$M4_d1,
+  "ICCS 2009 | Educ. padres | Clima de aula (ind)"     = modelos_09$M4_d2,
+  "ICCS 2009 | Libros | Votaciones (ind)"              = modelos_09$M4_e1,
+  "ICCS 2009 | Educ. padres | Votaciones (ind)"        = modelos_09$M4_e2,
+  "ICCS 2009 | Libros | Asambleas (ind)"               = modelos_09$M4_f1,
+  "ICCS 2009 | Educ. padres | Asambleas (ind)"         = modelos_09$M4_f2,
+  "ICCS 2016 | Libros | Clima de aula (esc)"           = modelos_16$M4_a1,
+  "ICCS 2016 | Educ. padres | Clima de aula (esc)"     = modelos_16$M4_b1,
+  "ICCS 2016 | Libros | Votaciones (esc)"              = modelos_16$M4_a2,
+  "ICCS 2016 | Educ. padres | Votaciones (esc)"        = modelos_16$M4_b2,
+  "ICCS 2016 | Libros | Asambleas (esc)"               = modelos_16$M4_c1,
+  "ICCS 2016 | Educ. padres | Asambleas (esc)"         = modelos_16$M4_c2,
+  "ICCS 2016 | Libros | Aprendizaje voto (esc)"        = modelos_16$M4_d1,
+  "ICCS 2016 | Educ. padres | Aprendizaje voto (esc)"  = modelos_16$M4_d2,
+  "ICCS 2016 | Libros | Clima de aula (ind)"           = modelos_16$M4_e1,
+  "ICCS 2016 | Educ. padres | Clima de aula (ind)"     = modelos_16$M4_e2,
+  "ICCS 2016 | Libros | Votaciones (ind)"              = modelos_16$M4_f1,
+  "ICCS 2016 | Educ. padres | Votaciones (ind)"        = modelos_16$M4_f2,
+  "ICCS 2016 | Libros | Asambleas (ind)"               = modelos_16$M4_g1,
+  "ICCS 2016 | Educ. padres | Asambleas (ind)"         = modelos_16$M4_g2,
+  "ICCS 2016 | Libros | Aprendizaje voto (ind)"        = modelos_16$M4_h1,
+  "ICCS 2016 | Educ. padres | Aprendizaje voto (ind)"  = modelos_16$M4_h2,
+  "PACES 2019 | Libros | Clima de aula (esc)"          = modelos_19$M4_a1,
+  "PACES 2019 | Educ. padres | Clima de aula (esc)"    = modelos_19$M4_b1,
+  "PACES 2019 | Libros | Votaciones (esc)"             = modelos_19$M4_a2,
+  "PACES 2019 | Educ. padres | Votaciones (esc)"       = modelos_19$M4_b2,
+  "PACES 2019 | Libros | Asambleas (esc)"              = modelos_19$M4_c1,
+  "PACES 2019 | Educ. padres | Asambleas (esc)"        = modelos_19$M4_c2,
+  "PACES 2019 | Libros | Clima de aula (ind)"          = modelos_19$M4_d1,
+  "PACES 2019 | Educ. padres | Clima de aula (ind)"    = modelos_19$M4_d2,
+  "PACES 2019 | Libros | Votaciones (ind)"             = modelos_19$M4_e1,
+  "PACES 2019 | Educ. padres | Votaciones (ind)"       = modelos_19$M4_e2,
+  "PACES 2019 | Libros | Asambleas (ind)"              = modelos_19$M4_f1,
+  "PACES 2019 | Educ. padres | Asambleas (ind)"        = modelos_19$M4_f2
+)
+
+orden_filas <- c("Clima de aula (esc)", "Clima de aula (ind)",
+                 "Votaciones (esc)", "Votaciones (ind)",
+                 "Asambleas (esc)", "Asambleas (ind)",
+                 "Aprendizaje voto (esc)", "Aprendizaje voto (ind)")
+
+tabla7 <- modelsummary(m4_todos,
+                       exponentiate = TRUE,
+                       fmt          = 2,
+                       estimate     = "{estimate}{stars}",
+                       statistic    = NULL,
+                       stars        = estrellas,
+                       coef_map     = mapa_interaccion,
+                       gof_map      = NA,
+                       output       = "data.frame") %>%
+  select(-any_of(c("part", "term", "statistic"))) %>%
+  pivot_longer(everything(), names_to = "modelo", values_to = "valor") %>%
+  separate(modelo, into = c("cohorte", "origen", "variable"), sep = " \\| ") %>%
+  pivot_wider(names_from = c(cohorte, origen), values_from = valor, values_fill = "N/D") %>%
+  mutate(variable = factor(variable, levels = orden_filas)) %>%
+  arrange(variable)
+
+tabla7
+
+save_as_docx(flextable(tabla7), path = file.path(dir_out, "tabla7_M4_interacciones.docx"))
+```
