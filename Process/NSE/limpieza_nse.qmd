@@ -1,0 +1,140 @@
+---
+title: "Limpieza NSE continuo"
+format: html
+editor: visual
+---
+
+## Librerías
+
+```{r}
+pacman::p_load(dplyr, stringr, haven, readxl, here, ISCO08ConveRsions)
+```
+
+## CIVED 1999
+
+```{r}
+cived_nse <- read_sav(here("input", "data", "cs_chlf2.sav")) %>%
+  select(ID, CSGEDUM, CSGEDUF, CSGBOOK) %>%
+  mutate(across(everything(), as.numeric)) %>%
+  mutate(
+    educ_madre = if_else(CSGEDUM %in% 1:7, CSGEDUM, NA_real_),
+    educ_padre = if_else(CSGEDUF %in% 1:7, CSGEDUF, NA_real_),
+    educ_nse   = pmax(educ_madre, educ_padre, na.rm = TRUE),
+    libros_nse = if_else(CSGBOOK %in% 1:6, CSGBOOK, NA_real_),
+    id         = ID
+  ) %>%
+  select(id, educ_nse, libros_nse)
+
+CIVED_1999 <- readRDS(here("output", "Principal", "data_procesada", "proc_CIVED_1999.rds")) %>%
+  mutate(id = as.numeric(id)) %>%
+  left_join(cived_nse, by = "id") %>%
+  mutate(
+    z_educ    = (educ_nse - mean(educ_nse, na.rm = TRUE)) / sd(educ_nse, na.rm = TRUE),
+    z_libros  = (libros_nse - mean(libros_nse, na.rm = TRUE)) / sd(libros_nse, na.rm = TRUE),
+    nse_bruto = (z_educ + z_libros) / 2,
+    nse       = (nse_bruto - mean(nse_bruto, na.rm = TRUE)) / sd(nse_bruto, na.rm = TRUE)
+  )
+```
+
+## ICCS 2009
+
+```{r}
+iccs09_nse <- read_sav(here("input", "data", "ISGCHLC2.sav")) %>%
+  select(IDSTUD, NISB) %>%
+  mutate(
+    id   = as.numeric(IDSTUD),
+    nisb = as.numeric(NISB),
+    nisb = if_else(nisb > 900, NA_real_, nisb)
+  ) %>%
+  select(id, nisb)
+
+ICCS_2009 <- readRDS(here("output", "Principal", "data_procesada", "proc_ICCS_2009.rds")) %>%
+  mutate(id = as.numeric(id)) %>%
+  left_join(iccs09_nse, by = "id") %>%
+  mutate(nse = (nisb - mean(nisb, na.rm = TRUE)) / sd(nisb, na.rm = TRUE))
+```
+
+## ICCS 2016
+
+```{r}
+iccs16_nse <- read_sas(here("input", "data", "isgchlc3.sas7bdat")) %>%
+  select(IDSTUD, S_NISB) %>%
+  mutate(
+    id   = as.numeric(IDSTUD),
+    nisb = as.numeric(S_NISB),
+    nisb = if_else(nisb > 900, NA_real_, nisb)
+  ) %>%
+  select(id, nisb)
+
+ICCS_2016 <- readRDS(here("output", "Principal", "data_procesada", "proc_ICCS_2016.rds")) %>%
+  mutate(id = as.numeric(id)) %>%
+  left_join(iccs16_nse, by = "id") %>%
+  mutate(nse = (nisb - mean(nisb, na.rm = TRUE)) / sd(nisb, na.rm = TRUE))
+```
+
+## PACES 2019
+
+```{r}
+paces_nse <- read_excel(here("input", "data", "Base_Final_Estudiantes_1644_20_01_2020.v2+posoct.xlsx")) %>%
+  select(FOLIO, P66, P67, P68, P70_COD, P72_COD) %>%
+  mutate(
+    educ_padre = if_else(P66 %in% 1:5, P66, NA_real_),
+    educ_madre = if_else(P67 %in% 1:5, P67, NA_real_),
+    educ_nse   = pmax(educ_madre, educ_padre, na.rm = TRUE),
+    libros_nse = if_else(P68 %in% 1:6, P68, NA_real_),
+    cod_madre = case_when(
+      P70_COD %in% c(110, 210, 310) ~ paste0("0", P70_COD),
+      P70_COD %in% c(6666, 7777, 8888, 9999, 544, 777, 999, 4122, 2646) ~ NA_character_,
+      P70_COD > 9999 ~ NA_character_,
+      TRUE ~ str_pad(P70_COD, width = 4, side = "right", pad = "0")
+    ),
+    cod_padre = case_when(
+      P72_COD %in% c(110, 210, 310) ~ paste0("0", P72_COD),
+      P72_COD %in% c(6666, 7777, 8888, 9999, 544, 777, 999, 4122, 2646) ~ NA_character_,
+      P72_COD > 9999 ~ NA_character_,
+      TRUE ~ str_pad(P72_COD, width = 4, side = "right", pad = "0")
+    ),
+    id = as.numeric(FOLIO)
+  )
+
+codigos <- unique(c(paces_nse$cod_madre, paces_nse$cod_padre))
+codigos <- codigos[!is.na(codigos)]
+
+tabla_isei <- tibble(
+  codigo = codigos,
+  isei   = unname(sapply(codigos, isco08toisei08))
+)
+
+paces_nse <- paces_nse %>%
+  left_join(tabla_isei, by = c("cod_madre" = "codigo")) %>%
+  rename(isei_madre = isei) %>%
+  left_join(tabla_isei, by = c("cod_padre" = "codigo")) %>%
+  rename(isei_padre = isei) %>%
+  mutate(hisei_nse = pmax(isei_madre, isei_padre, na.rm = TRUE)) %>%
+  select(id, educ_nse, libros_nse, hisei_nse)
+
+PACES_2019 <- readRDS(here("output", "Principal", "data_procesada", "proc_PACES_2019.rds")) %>%
+  mutate(id = as.numeric(id)) %>%
+  left_join(paces_nse, by = "id") %>%
+  mutate(
+    z_educ   = (educ_nse - mean(educ_nse, na.rm = TRUE)) / sd(educ_nse, na.rm = TRUE),
+    z_libros = (libros_nse - mean(libros_nse, na.rm = TRUE)) / sd(libros_nse, na.rm = TRUE),
+    z_hisei  = (hisei_nse - mean(hisei_nse, na.rm = TRUE)) / sd(hisei_nse, na.rm = TRUE),
+    n_componentes = rowSums(!is.na(pick(z_educ, z_libros, z_hisei))),
+    nse_bruto = if_else(n_componentes >= 2,
+                        rowMeans(pick(z_educ, z_libros, z_hisei), na.rm = TRUE),
+                        NA_real_),
+    nse = (nse_bruto - mean(nse_bruto, na.rm = TRUE)) / sd(nse_bruto, na.rm = TRUE)
+  )
+```
+
+## Guardar
+
+```{r}
+ruta_nse <- here("output", "NSE", "data_proc")
+
+saveRDS(CIVED_1999, file.path(ruta_nse, "nse_CIVED_1999.rds"))
+saveRDS(ICCS_2009,  file.path(ruta_nse, "nse_ICCS_2009.rds"))
+saveRDS(ICCS_2016,  file.path(ruta_nse, "nse_ICCS_2016.rds"))
+saveRDS(PACES_2019, file.path(ruta_nse, "nse_PACES_2019.rds"))
+```

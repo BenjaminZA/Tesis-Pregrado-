@@ -4,9 +4,7 @@ format: html
 editor: visual
 ---
 
-
 ## Bases de datos
-
 
 ```{r}
 pacman::p_load(tidyverse, dplyr, haven, car, magrittr, psych, readxl, fastDummies,
@@ -17,7 +15,6 @@ ICCS_2009 <- readRDS(here::here("output", "data_procesada", "proc_ICCS_2009.rds"
 ICCS_2016 <- readRDS(here::here("output", "data_procesada", "proc_ICCS_2016.rds"))
 ```
 
-
 ```{r}
 ICCS_2009 <- ICCS_2009 %>%
   rename(nse = NISB)   
@@ -26,10 +23,9 @@ ICCS_2016 <- ICCS_2016 %>%
   rename(nse = S_NISB)
 ```
 
-
 ## Modelos
 
-### ICCS 2009 
+### ICCS 2009
 
 ```{r}
 
@@ -127,7 +123,6 @@ M4_f <- glmer(
 
 ```
 
-
 ```{r}
 etiquetas <- c(
   "M0: Vacío",
@@ -163,7 +158,6 @@ tab_model(
   file        = archivo_docx
 )
 ```
-
 
 ### ICCS 2016
 
@@ -282,7 +276,6 @@ M4_h <- glmer(
 )
 ```
 
-
 ```{r}
 
 etiquetas <- c(
@@ -320,6 +313,3 @@ tab_model(
 )
 
 ```
-
-
-

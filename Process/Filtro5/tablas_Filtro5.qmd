@@ -14,10 +14,10 @@ pacman::p_load(dplyr, tidyr, here, haven, lme4, broom.mixed, marginaleffects,
 # Carga de los modelos
 
 ```{r}
-modelos_cived <- readRDS(here("output", "Filtro5", "Modelos.rds", "modelos_CIVED_1999.rds"))
-modelos_09    <- readRDS(here("output", "Filtro5", "Modelos.rds", "modelos_ICCS_2009.rds"))
-modelos_16    <- readRDS(here("output", "Filtro5", "Modelos.rds", "modelos_ICCS_2016.rds"))
-modelos_19    <- readRDS(here("output", "Filtro5", "Modelos.rds", "modelos_PACES_2019.rds"))
+modelos_cived <- readRDS(here("output", "Filtro5", "Modelos.rds", "modelos_filtro5_CIVED_1999.rds"))
+modelos_09    <- readRDS(here("output", "Filtro5", "Modelos.rds", "modelos_filtro5_ICCS_2009.rds"))
+modelos_16    <- readRDS(here("output", "Filtro5", "Modelos.rds", "modelos_filtro5_ICCS_2016.rds"))
+modelos_19    <- readRDS(here("output", "Filtro5", "Modelos.rds", "modelos_filtro5_PACES_2019.rds"))
 
 dir_out <- here("output", "Filtro5", "Modelos_escrito")
 dir.create(dir_out, showWarnings = FALSE, recursive = TRUE)

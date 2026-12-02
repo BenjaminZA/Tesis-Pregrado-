@@ -1,0 +1,374 @@
+---
+title: "Modelamiento logit NSE continuo"
+format: html
+editor: visual
+---
+
+## Librerías y bases
+
+```{r}
+pacman::p_load(dplyr, purrr, here, haven, lme4, sjPlot, flextable)
+
+CIVED_1999 <- readRDS(here("output", "NSE", "data_proc", "nse_CIVED_1999.rds"))
+ICCS_2009  <- readRDS(here("output", "NSE", "data_proc", "nse_ICCS_2009.rds"))
+ICCS_2016  <- readRDS(here("output", "NSE", "data_proc", "nse_ICCS_2016.rds"))
+PACES_2019 <- readRDS(here("output", "NSE", "data_proc", "nse_PACES_2019.rds"))
+
+ruta_modelos <- here("output", "NSE", "Modelos_logit")
+ruta_rds     <- here("output", "NSE", "Modelos.rds")
+
+ctrl_bobyqa <- glmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 2e5))
+```
+
+## Funciones
+
+```{r}
+comparar_pendiente_aleatoria <- function(m_fijo, m_aleat, cohorte, pendiente) {
+  prueba <- anova(m_fijo, m_aleat)
+  tibble(
+    Cohorte   = cohorte,
+    Pendiente = pendiente,
+    AIC_fijo  = prueba$AIC[1],
+    AIC_aleat = prueba$AIC[2],
+    BIC_fijo  = prueba$BIC[1],
+    BIC_aleat = prueba$BIC[2],
+    Chisq     = prueba$Chisq[2],
+    Df        = prueba$Df[2],
+    p_valor   = prueba$`Pr(>Chisq)`[2],
+    singular  = isSingular(m_aleat)
+  )
+}
+
+revisar_modelos <- function() {
+  modelos <- mget(ls(pattern = "^M[0-4]", envir = .GlobalEnv), envir = .GlobalEnv)
+  purrr::imap_dfr(modelos, function(m, nombre) {
+    avisos <- unlist(m@optinfo$conv$lme4$messages)
+    tibble(
+      modelo   = nombre,
+      nobs     = nobs(m),
+      singular = isSingular(m),
+      aviso    = if (is.null(avisos)) "ninguno" else paste(avisos, collapse = " | "),
+      se_max   = round(max(summary(m)$coefficients[, "Std. Error"]), 3)
+    )
+  })
+}
+```
+
+## CIVED 1999
+
+```{r}
+rm(list = ls(pattern = "^M[0-4]"))
+
+M0 <- glmer(voto ~ 1 + (1 | id_colegio),
+            data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
+
+M1 <- glmer(voto ~ nse + Sexo + (1 | id_colegio),
+            data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
+
+M1_a <- glmer(voto ~ nse + Sexo + (1 + nse | id_colegio),
+              data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
+
+M2 <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + aprendizaje_voto_cwc + (1 | id_colegio),
+            data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
+
+M3_a <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + aprendizaje_voto_cwc +
+                clima_aula_escuela + (1 | id_colegio),
+              data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
+
+M3_b <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + aprendizaje_voto_cwc +
+                perp_aprendizaje_voto_esc + (1 | id_colegio),
+              data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
+
+M4_a <- glmer(voto ~ nse * clima_aula_escuela +
+                Sexo + indice_aula_ind_cwc + aprendizaje_voto_cwc + (1 + nse | id_colegio),
+              data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
+
+M4_b <- glmer(voto ~ nse * perp_aprendizaje_voto_esc +
+                Sexo + indice_aula_ind_cwc + aprendizaje_voto_cwc + (1 + nse | id_colegio),
+              data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
+
+M4_c <- glmer(voto ~ nse * indice_aula_ind_cwc +
+                Sexo + aprendizaje_voto_cwc + (1 + nse | id_colegio),
+              data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
+
+M4_d <- glmer(voto ~ nse * aprendizaje_voto_cwc +
+                Sexo + indice_aula_ind_cwc + (1 + nse | id_colegio),
+              data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
+```
+
+```{r}
+pendiente_cived <- comparar_pendiente_aleatoria(M1, M1_a, "CIVED 1999", "NSE")
+convergencia_cived <- revisar_modelos()
+
+print(pendiente_cived)
+print(convergencia_cived)
+
+tab_model(
+  M0, M1, M1_a, M2, M3_a, M3_b, M4_a, M4_b, M4_c, M4_d,
+  show.re.var = TRUE, show.icc = TRUE, show.ci = FALSE, show.p = FALSE, p.style = "stars",
+  dv.labels = c("M0", "M1", "M1_a", "M2", "M3_a", "M3_b", "M4_a", "M4_b", "M4_c", "M4_d"),
+  file = file.path(ruta_modelos, "modelos_nse_CIVED_1999.doc")
+)
+
+saveRDS(mget(ls(pattern = "^M[0-4]")), file.path(ruta_rds, "modelos_nse_cived.rds"))
+```
+
+## ICCS 2009
+
+```{r}
+rm(list = ls(pattern = "^M[0-4]"))
+
+M0 <- glmer(voto ~ 1 + (1 | id_colegio),
+            data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
+
+M1 <- glmer(voto ~ nse + Sexo + (1 | id_colegio),
+            data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
+
+M1_a <- glmer(voto ~ nse + Sexo + (1 + nse | id_colegio),
+              data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
+
+M2 <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+              (1 | id_colegio),
+            data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
+
+M3_a <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                clima_aula_escuela + (1 | id_colegio),
+              data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
+
+M3_b <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                tasa_voto_escuela + (1 | id_colegio),
+              data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
+
+M3_c <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                tasa_asamblea_escuela + (1 | id_colegio),
+              data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
+
+M4_a <- glmer(voto ~ nse * clima_aula_escuela +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                (1 + nse | id_colegio),
+              data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
+
+M4_b <- glmer(voto ~ nse * tasa_voto_escuela +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                (1 + nse | id_colegio),
+              data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
+
+M4_c <- glmer(voto ~ nse * tasa_asamblea_escuela +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                (1 + nse | id_colegio),
+              data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
+
+M4_d <- glmer(voto ~ nse * indice_aula_ind_cwc +
+                Sexo + participacion_voto_cwc + asamblea_cwc + (1 + nse | id_colegio),
+              data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
+
+M4_e <- glmer(voto ~ nse * participacion_voto_cwc +
+                Sexo + indice_aula_ind_cwc + asamblea_cwc + (1 + nse | id_colegio),
+              data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
+
+M4_f <- glmer(voto ~ nse * asamblea_cwc +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + (1 + nse | id_colegio),
+              data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
+```
+
+```{r}
+pendiente_09 <- comparar_pendiente_aleatoria(M1, M1_a, "ICCS 2009", "NSE")
+convergencia_09 <- revisar_modelos()
+
+print(pendiente_09)
+print(convergencia_09)
+
+tab_model(
+  M0, M1, M1_a, M2, M3_a, M3_b, M3_c, M4_a, M4_b, M4_c, M4_d, M4_e, M4_f,
+  show.re.var = TRUE, show.icc = TRUE, show.ci = FALSE, show.p = FALSE, p.style = "stars",
+  dv.labels = c("M0", "M1", "M1_a", "M2", "M3_a", "M3_b", "M3_c",
+                "M4_a", "M4_b", "M4_c", "M4_d", "M4_e", "M4_f"),
+  file = file.path(ruta_modelos, "modelos_nse_ICCS_2009.doc")
+)
+
+saveRDS(mget(ls(pattern = "^M[0-4]")), file.path(ruta_rds, "modelos_nse_09.rds"))
+```
+
+## ICCS 2016
+
+```{r}
+rm(list = ls(pattern = "^M[0-4]"))
+
+M0 <- glmer(voto ~ 1 + (1 | id_colegio),
+            data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M1 <- glmer(voto ~ nse + Sexo + (1 | id_colegio),
+            data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M1_a <- glmer(voto ~ nse + Sexo + (1 + nse | id_colegio),
+              data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M2 <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+              aprendizaje_voto_cwc + (1 | id_colegio),
+            data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M3_a <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                aprendizaje_voto_cwc + clima_aula_escuela + (1 | id_colegio),
+              data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M3_b <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                aprendizaje_voto_cwc + tasa_voto_escuela + (1 | id_colegio),
+              data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M3_c <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                aprendizaje_voto_cwc + tasa_asamblea_escuela + (1 | id_colegio),
+              data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M3_d <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                aprendizaje_voto_cwc + perp_aprendizaje_voto_esc + (1 | id_colegio),
+              data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M4_a <- glmer(voto ~ nse * clima_aula_escuela +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                aprendizaje_voto_cwc + (1 + nse | id_colegio),
+              data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M4_b <- glmer(voto ~ nse * tasa_voto_escuela +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                aprendizaje_voto_cwc + (1 + nse | id_colegio),
+              data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M4_c <- glmer(voto ~ nse * tasa_asamblea_escuela +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                aprendizaje_voto_cwc + (1 + nse | id_colegio),
+              data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M4_d <- glmer(voto ~ nse * perp_aprendizaje_voto_esc +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                aprendizaje_voto_cwc + (1 + nse | id_colegio),
+              data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M4_e <- glmer(voto ~ nse * indice_aula_ind_cwc +
+                Sexo + participacion_voto_cwc + asamblea_cwc + aprendizaje_voto_cwc +
+                (1 + nse | id_colegio),
+              data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M4_f <- glmer(voto ~ nse * participacion_voto_cwc +
+                Sexo + indice_aula_ind_cwc + asamblea_cwc + aprendizaje_voto_cwc +
+                (1 + nse | id_colegio),
+              data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M4_g <- glmer(voto ~ nse * asamblea_cwc +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + aprendizaje_voto_cwc +
+                (1 + nse | id_colegio),
+              data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+
+M4_h <- glmer(voto ~ nse * aprendizaje_voto_cwc +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                (1 + nse | id_colegio),
+              data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
+```
+
+```{r}
+pendiente_16 <- comparar_pendiente_aleatoria(M1, M1_a, "ICCS 2016", "NSE")
+convergencia_16 <- revisar_modelos()
+
+print(pendiente_16)
+print(convergencia_16)
+
+tab_model(
+  M0, M1, M1_a, M2, M3_a, M3_b, M3_c, M3_d, M4_a, M4_b, M4_c, M4_d, M4_e, M4_f, M4_g, M4_h,
+  show.re.var = TRUE, show.icc = TRUE, show.ci = FALSE, show.p = FALSE, p.style = "stars",
+  dv.labels = c("M0", "M1", "M1_a", "M2", "M3_a", "M3_b", "M3_c", "M3_d",
+                "M4_a", "M4_b", "M4_c", "M4_d", "M4_e", "M4_f", "M4_g", "M4_h"),
+  file = file.path(ruta_modelos, "modelos_nse_ICCS_2016.doc")
+)
+
+saveRDS(mget(ls(pattern = "^M[0-4]")), file.path(ruta_rds, "modelos_nse_16.rds"))
+```
+
+## PACES 2019
+
+```{r}
+rm(list = ls(pattern = "^M[0-4]"))
+
+M0 <- glmer(voto ~ 1 + (1 | id_colegio),
+            data = PACES_2019, family = binomial, control = ctrl_bobyqa)
+
+M1 <- glmer(voto ~ nse + Sexo + (1 | id_colegio),
+            data = PACES_2019, family = binomial, control = ctrl_bobyqa)
+
+M1_a <- glmer(voto ~ nse + Sexo + (1 + nse | id_colegio),
+              data = PACES_2019, family = binomial, control = ctrl_bobyqa)
+
+M2 <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+              (1 | id_colegio),
+            data = PACES_2019, family = binomial, control = ctrl_bobyqa)
+
+M3_a <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                clima_aula_escuela + (1 | id_colegio),
+              data = PACES_2019, family = binomial, control = ctrl_bobyqa)
+
+M3_b <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                tasa_voto_escuela + (1 | id_colegio),
+              data = PACES_2019, family = binomial, control = ctrl_bobyqa)
+
+M3_c <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                tasa_asamblea_escuela + (1 | id_colegio),
+              data = PACES_2019, family = binomial, control = ctrl_bobyqa)
+
+M4_a <- glmer(voto ~ nse * clima_aula_escuela +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                (1 + nse | id_colegio),
+              data = PACES_2019, family = binomial, control = ctrl_bobyqa)
+
+M4_b <- glmer(voto ~ nse * tasa_voto_escuela +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                (1 + nse | id_colegio),
+              data = PACES_2019, family = binomial, control = ctrl_bobyqa)
+
+M4_c <- glmer(voto ~ nse * tasa_asamblea_escuela +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
+                (1 + nse | id_colegio),
+              data = PACES_2019, family = binomial, control = ctrl_bobyqa)
+
+M4_d <- glmer(voto ~ nse * indice_aula_ind_cwc +
+                Sexo + participacion_voto_cwc + asamblea_cwc + (1 + nse | id_colegio),
+              data = PACES_2019, family = binomial, control = ctrl_bobyqa)
+
+M4_e <- glmer(voto ~ nse * participacion_voto_cwc +
+                Sexo + indice_aula_ind_cwc + asamblea_cwc + (1 + nse | id_colegio),
+              data = PACES_2019, family = binomial, control = ctrl_bobyqa)
+
+M4_f <- glmer(voto ~ nse * asamblea_cwc +
+                Sexo + indice_aula_ind_cwc + participacion_voto_cwc + (1 + nse | id_colegio),
+              data = PACES_2019, family = binomial, control = ctrl_bobyqa)
+```
+
+```{r}
+pendiente_19 <- comparar_pendiente_aleatoria(M1, M1_a, "PACES 2019", "NSE")
+convergencia_19 <- revisar_modelos()
+
+print(pendiente_19)
+print(convergencia_19)
+
+tab_model(
+  M0, M1, M1_a, M2, M3_a, M3_b, M3_c, M4_a, M4_b, M4_c, M4_d, M4_e, M4_f,
+  show.re.var = TRUE, show.icc = TRUE, show.ci = FALSE, show.p = FALSE, p.style = "stars",
+  dv.labels = c("M0", "M1", "M1_a", "M2", "M3_a", "M3_b", "M3_c",
+                "M4_a", "M4_b", "M4_c", "M4_d", "M4_e", "M4_f"),
+  file = file.path(ruta_modelos, "modelos_nse_PACES_2019.doc")
+)
+
+saveRDS(mget(ls(pattern = "^M[0-4]")), file.path(ruta_rds, "modelos_nse_19.rds"))
+```
+
+## Pendientes aleatorias y convergencia
+
+```{r}
+pendientes <- bind_rows(pendiente_cived, pendiente_09, pendiente_16, pendiente_19)
+convergencia <- bind_rows(
+  mutate(convergencia_cived, cohorte = "CIVED 1999"),
+  mutate(convergencia_09, cohorte = "ICCS 2009"),
+  mutate(convergencia_16, cohorte = "ICCS 2016"),
+  mutate(convergencia_19, cohorte = "PACES 2019")
+)
+
+save_as_docx(flextable(pendientes), path = file.path(ruta_modelos, "pendientes_aleatorias_nse.docx"))
+save_as_docx(flextable(convergencia), path = file.path(ruta_modelos, "convergencia_nse.docx"))
+```

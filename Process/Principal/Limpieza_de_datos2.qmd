@@ -39,6 +39,23 @@ PACES_2019 <- read_excel("../../input/data/Base_Final_Estudiantes_1644_20_01_202
 
 ```
 
+```{r}
+look_for(CIVED_1999, "book")
+look_for(CIVED_1999, "educ")
+look_for(CIVED_1999, "school")
+look_for(CIVED_1999, "occup")
+look_for(CIVED_1999, "job")
+look_for(CIVED_1999, "home")
+```
+
+```{r}
+look_for(ICCS_2009, "NISB")
+look_for(ICCS_2009, "HISEI")
+look_for(ICCS_2009, "HISCED")
+look_for(iccs09, "HOMLIT")
+```
+
+
 #SELECCIÓN VARIABLES
 
 ## CIVED 1999
