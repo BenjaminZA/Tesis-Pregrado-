@@ -28,7 +28,7 @@ PACES_2019 <- readRDS(here("output", "VD_Continua", "data_proc", "proc_PACES_201
 ```{r}
 
 comparar_pendiente_aleatoria <- function(m_fijo, m_aleat, cohorte, pendiente) {
-  prueba <- anova(m_fijo, m_aleat)
+  prueba <- anova(m_fijo, m_aleat, refit = FALSE)
   tibble(
     Cohorte   = cohorte,
     Pendiente = pendiente,

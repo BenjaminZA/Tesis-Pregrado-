@@ -72,18 +72,18 @@ M2 <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + aprendizaje_voto_cwc + (1 
             data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
 
 M3_a <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + aprendizaje_voto_cwc +
-                clima_aula_escuela + (1 | id_colegio),
+                clima_aula_escuela_gmc + (1 | id_colegio),
               data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
 
 M3_b <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + aprendizaje_voto_cwc +
-                perp_aprendizaje_voto_esc + (1 | id_colegio),
+                perp_aprendizaje_voto_esc_gmc + (1 | id_colegio),
               data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
 
-M4_a <- glmer(voto ~ nse * clima_aula_escuela +
+M4_a <- glmer(voto ~ nse * clima_aula_escuela_gmc +
                 Sexo + indice_aula_ind_cwc + aprendizaje_voto_cwc + (1 + nse | id_colegio),
               data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
 
-M4_b <- glmer(voto ~ nse * perp_aprendizaje_voto_esc +
+M4_b <- glmer(voto ~ nse * perp_aprendizaje_voto_esc_gmc +
                 Sexo + indice_aula_ind_cwc + aprendizaje_voto_cwc + (1 + nse | id_colegio),
               data = CIVED_1999, family = binomial, control = ctrl_bobyqa)
 
@@ -106,7 +106,19 @@ print(convergencia_cived)
 tab_model(
   M0, M1, M1_a, M2, M3_a, M3_b, M4_a, M4_b, M4_c, M4_d,
   show.re.var = TRUE, show.icc = TRUE, show.ci = FALSE, show.p = FALSE, p.style = "stars",
-  dv.labels = c("M0", "M1", "M1_a", "M2", "M3_a", "M3_b", "M4_a", "M4_b", "M4_c", "M4_d"),
+  show.aic = TRUE,
+  dv.labels = c(
+    "M0: Vacío",
+    "M1: Nivel 1",
+    "M1_a: Pend. aleat. (NSE)",
+    "M2: + Controles centrados",
+    "M3_a: + Clima aula (escuela)",
+    "M3_b: + Aprendizaje voto (escuela)",
+    "M4_a: NSE x Clima aula",
+    "M4_b: NSE x Aprendizaje voto (esc)",
+    "M4_c: NSE x Clima aula (ind)",
+    "M4_d: NSE x Aprendizaje voto (ind)"
+  ),
   file = file.path(ruta_modelos, "modelos_nse_CIVED_1999.doc")
 )
 
@@ -132,28 +144,28 @@ M2 <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + a
             data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
 
 M3_a <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
-                clima_aula_escuela + (1 | id_colegio),
+                clima_aula_escuela_gmc + (1 | id_colegio),
               data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
 
 M3_b <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
-                tasa_voto_escuela + (1 | id_colegio),
+                tasa_voto_escuela_gmc + (1 | id_colegio),
               data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
 
 M3_c <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
-                tasa_asamblea_escuela + (1 | id_colegio),
+                tasa_asamblea_escuela_gmc + (1 | id_colegio),
               data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
 
-M4_a <- glmer(voto ~ nse * clima_aula_escuela +
+M4_a <- glmer(voto ~ nse * clima_aula_escuela_gmc +
                 Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
                 (1 + nse | id_colegio),
               data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
 
-M4_b <- glmer(voto ~ nse * tasa_voto_escuela +
+M4_b <- glmer(voto ~ nse * tasa_voto_escuela_gmc +
                 Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
                 (1 + nse | id_colegio),
               data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
 
-M4_c <- glmer(voto ~ nse * tasa_asamblea_escuela +
+M4_c <- glmer(voto ~ nse * tasa_asamblea_escuela_gmc +
                 Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
                 (1 + nse | id_colegio),
               data = ICCS_2009, family = binomial, control = ctrl_bobyqa)
@@ -181,8 +193,22 @@ print(convergencia_09)
 tab_model(
   M0, M1, M1_a, M2, M3_a, M3_b, M3_c, M4_a, M4_b, M4_c, M4_d, M4_e, M4_f,
   show.re.var = TRUE, show.icc = TRUE, show.ci = FALSE, show.p = FALSE, p.style = "stars",
-  dv.labels = c("M0", "M1", "M1_a", "M2", "M3_a", "M3_b", "M3_c",
-                "M4_a", "M4_b", "M4_c", "M4_d", "M4_e", "M4_f"),
+  show.aic = TRUE,
+  dv.labels = c(
+    "M0: Vacío",
+    "M1: Nivel 1",
+    "M1_a: Pend. aleat. (NSE)",
+    "M2: + Controles centrados",
+    "M3_a: + Clima aula (escuela)",
+    "M3_b: + Tasa voto (escuela)",
+    "M3_c: + Tasa asamblea (escuela)",
+    "M4_a: NSE x Clima aula",
+    "M4_b: NSE x Tasa voto",
+    "M4_c: NSE x Tasa asamblea",
+    "M4_d: NSE x Clima aula (ind)",
+    "M4_e: NSE x Participación voto (ind)",
+    "M4_f: NSE x Asamblea (ind)"
+  ),
   file = file.path(ruta_modelos, "modelos_nse_ICCS_2009.doc")
 )
 
@@ -208,37 +234,37 @@ M2 <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + a
             data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
 
 M3_a <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
-                aprendizaje_voto_cwc + clima_aula_escuela + (1 | id_colegio),
+                aprendizaje_voto_cwc + clima_aula_escuela_gmc + (1 | id_colegio),
               data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
 
 M3_b <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
-                aprendizaje_voto_cwc + tasa_voto_escuela + (1 | id_colegio),
+                aprendizaje_voto_cwc + tasa_voto_escuela_gmc + (1 | id_colegio),
               data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
 
 M3_c <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
-                aprendizaje_voto_cwc + tasa_asamblea_escuela + (1 | id_colegio),
+                aprendizaje_voto_cwc + tasa_asamblea_escuela_gmc + (1 | id_colegio),
               data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
 
 M3_d <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
-                aprendizaje_voto_cwc + perp_aprendizaje_voto_esc + (1 | id_colegio),
+                aprendizaje_voto_cwc + perp_aprendizaje_voto_esc_gmc + (1 | id_colegio),
               data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
 
-M4_a <- glmer(voto ~ nse * clima_aula_escuela +
+M4_a <- glmer(voto ~ nse * clima_aula_escuela_gmc +
                 Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
                 aprendizaje_voto_cwc + (1 + nse | id_colegio),
               data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
 
-M4_b <- glmer(voto ~ nse * tasa_voto_escuela +
+M4_b <- glmer(voto ~ nse * tasa_voto_escuela_gmc +
                 Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
                 aprendizaje_voto_cwc + (1 + nse | id_colegio),
               data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
 
-M4_c <- glmer(voto ~ nse * tasa_asamblea_escuela +
+M4_c <- glmer(voto ~ nse * tasa_asamblea_escuela_gmc +
                 Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
                 aprendizaje_voto_cwc + (1 + nse | id_colegio),
               data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
 
-M4_d <- glmer(voto ~ nse * perp_aprendizaje_voto_esc +
+M4_d <- glmer(voto ~ nse * perp_aprendizaje_voto_esc_gmc +
                 Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
                 aprendizaje_voto_cwc + (1 + nse | id_colegio),
               data = ICCS_2016, family = binomial, control = ctrl_bobyqa)
@@ -274,8 +300,25 @@ print(convergencia_16)
 tab_model(
   M0, M1, M1_a, M2, M3_a, M3_b, M3_c, M3_d, M4_a, M4_b, M4_c, M4_d, M4_e, M4_f, M4_g, M4_h,
   show.re.var = TRUE, show.icc = TRUE, show.ci = FALSE, show.p = FALSE, p.style = "stars",
-  dv.labels = c("M0", "M1", "M1_a", "M2", "M3_a", "M3_b", "M3_c", "M3_d",
-                "M4_a", "M4_b", "M4_c", "M4_d", "M4_e", "M4_f", "M4_g", "M4_h"),
+  show.aic = TRUE,
+  dv.labels = c(
+    "M0: Vacío",
+    "M1: Nivel 1",
+    "M1_a: Pend. aleat. (NSE)",
+    "M2: + Controles centrados",
+    "M3_a: + Clima aula (escuela)",
+    "M3_b: + Tasa voto (escuela)",
+    "M3_c: + Tasa asamblea (escuela)",
+    "M3_d: + Aprendizaje voto (escuela)",
+    "M4_a: NSE x Clima aula",
+    "M4_b: NSE x Tasa voto",
+    "M4_c: NSE x Tasa asamblea",
+    "M4_d: NSE x Aprendizaje voto (esc)",
+    "M4_e: NSE x Clima aula (ind)",
+    "M4_f: NSE x Participación voto (ind)",
+    "M4_g: NSE x Asamblea (ind)",
+    "M4_h: NSE x Aprendizaje voto (ind)"
+  ),
   file = file.path(ruta_modelos, "modelos_nse_ICCS_2016.doc")
 )
 
@@ -301,28 +344,28 @@ M2 <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + a
             data = PACES_2019, family = binomial, control = ctrl_bobyqa)
 
 M3_a <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
-                clima_aula_escuela + (1 | id_colegio),
+                clima_aula_escuela_gmc + (1 | id_colegio),
               data = PACES_2019, family = binomial, control = ctrl_bobyqa)
 
 M3_b <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
-                tasa_voto_escuela + (1 | id_colegio),
+                tasa_voto_escuela_gmc + (1 | id_colegio),
               data = PACES_2019, family = binomial, control = ctrl_bobyqa)
 
 M3_c <- glmer(voto ~ nse + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
-                tasa_asamblea_escuela + (1 | id_colegio),
+                tasa_asamblea_escuela_gmc + (1 | id_colegio),
               data = PACES_2019, family = binomial, control = ctrl_bobyqa)
 
-M4_a <- glmer(voto ~ nse * clima_aula_escuela +
+M4_a <- glmer(voto ~ nse * clima_aula_escuela_gmc +
                 Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
                 (1 + nse | id_colegio),
               data = PACES_2019, family = binomial, control = ctrl_bobyqa)
 
-M4_b <- glmer(voto ~ nse * tasa_voto_escuela +
+M4_b <- glmer(voto ~ nse * tasa_voto_escuela_gmc +
                 Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
                 (1 + nse | id_colegio),
               data = PACES_2019, family = binomial, control = ctrl_bobyqa)
 
-M4_c <- glmer(voto ~ nse * tasa_asamblea_escuela +
+M4_c <- glmer(voto ~ nse * tasa_asamblea_escuela_gmc +
                 Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc +
                 (1 + nse | id_colegio),
               data = PACES_2019, family = binomial, control = ctrl_bobyqa)
@@ -350,8 +393,22 @@ print(convergencia_19)
 tab_model(
   M0, M1, M1_a, M2, M3_a, M3_b, M3_c, M4_a, M4_b, M4_c, M4_d, M4_e, M4_f,
   show.re.var = TRUE, show.icc = TRUE, show.ci = FALSE, show.p = FALSE, p.style = "stars",
-  dv.labels = c("M0", "M1", "M1_a", "M2", "M3_a", "M3_b", "M3_c",
-                "M4_a", "M4_b", "M4_c", "M4_d", "M4_e", "M4_f"),
+  show.aic = TRUE,
+  dv.labels = c(
+    "M0: Vacío",
+    "M1: Nivel 1",
+    "M1_a: Pend. aleat. (NSE)",
+    "M2: + Controles centrados",
+    "M3_a: + Clima aula (escuela)",
+    "M3_b: + Tasa voto (escuela)",
+    "M3_c: + Tasa asamblea (escuela)",
+    "M4_a: NSE x Clima aula",
+    "M4_b: NSE x Tasa voto",
+    "M4_c: NSE x Tasa asamblea",
+    "M4_d: NSE x Clima aula (ind)",
+    "M4_e: NSE x Participación voto (ind)",
+    "M4_f: NSE x Asamblea (ind)"
+  ),
   file = file.path(ruta_modelos, "modelos_nse_PACES_2019.doc")
 )
 

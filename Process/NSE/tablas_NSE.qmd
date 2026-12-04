@@ -82,10 +82,10 @@ save_as_docx(flextable(tabla5_ame), path = file.path(ruta_escrito, "tabla5_M2_AM
 ```{r}
 coef_m3 <- c(
   "nse"                       = "NSE (z)",
-  "clima_aula_escuela"        = "Variable de escuela",
-  "tasa_voto_escuela"         = "Variable de escuela",
-  "tasa_asamblea_escuela"     = "Variable de escuela",
-  "perp_aprendizaje_voto_esc" = "Variable de escuela"
+  "clima_aula_escuela_gmc"        = "Variable de escuela",
+  "tasa_voto_escuela_gmc"         = "Variable de escuela",
+  "tasa_asamblea_escuela_gmc"     = "Variable de escuela",
+  "perp_aprendizaje_voto_esc_gmc" = "Variable de escuela"
 )
 
 tabla6_cived <- modelsummary(
@@ -159,10 +159,10 @@ save_as_docx("CIVED 1999" = tabla6_cived, "ICCS 2009" = tabla6_09,
 ```{r}
 coef_m4 <- c(
   "nse"                            = "NSE (z)",
-  "nse:clima_aula_escuela"         = "NSE × moderador",
-  "nse:tasa_voto_escuela"          = "NSE × moderador",
-  "nse:tasa_asamblea_escuela"      = "NSE × moderador",
-  "nse:perp_aprendizaje_voto_esc"  = "NSE × moderador",
+  "nse:clima_aula_escuela_gmc"         = "NSE × moderador",
+  "nse:tasa_voto_escuela_gmc"          = "NSE × moderador",
+  "nse:tasa_asamblea_escuela_gmc"      = "NSE × moderador",
+  "nse:perp_aprendizaje_voto_esc_gmc"  = "NSE × moderador",
   "nse:indice_aula_ind_cwc"        = "NSE × moderador",
   "nse:participacion_voto_cwc"     = "NSE × moderador",
   "nse:asamblea_cwc"               = "NSE × moderador",
