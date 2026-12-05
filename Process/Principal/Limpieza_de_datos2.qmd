@@ -55,7 +55,6 @@ look_for(ICCS_2009, "HISCED")
 look_for(iccs09, "HOMLIT")
 ```
 
-
 #SELECCIÓN VARIABLES
 
 ## CIVED 1999
