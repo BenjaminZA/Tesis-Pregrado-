@@ -5,8 +5,8 @@ format: html
 editor: visual
 ---
 
+# Librerías
 
-# Librerías 
 ```{r}
 pacman::p_load(dplyr, purrr, tidyr, here, haven, lme4, marginaleffects, performance, flextable, officer)
 ```
@@ -60,7 +60,7 @@ guardar_tabla_apa <- function(tabla, numero, titulo, nota, archivo, nota_p = TRU
 }
 ```
 
-#Configuración 
+#Configuración
 
 ```{r}
 cohortes <- c("CIVED_1999", "ICCS_2009", "ICCS_2016", "PACES_2019")
@@ -290,7 +290,7 @@ etiquetas_esc <- c(
 )
 ```
 
-### Armar tabla 
+### Armar tabla
 
 ```{r}
 tabla6 <- res_m3 %>%
@@ -302,7 +302,7 @@ tabla6 <- res_m3 %>%
   arrange(match(Variable, etiquetas_esc))
 ```
 
-### Exportar 
+### Exportar
 
 ```{r}
 nota6 <- paste0(
@@ -315,11 +315,3 @@ nota6 <- paste0(
 guardar_tabla_apa(tabla6, 6, "Variables de escuela agregadas a M2 (modelos M3), por cohorte",
                   nota6, "tabla6_M3_escuela.docx")
 ```
-
-
-
-
-
-
-
-

@@ -83,7 +83,6 @@ escuelas_m2 <- data.frame(
 )
 ```
 
-
 ## OR
 
 ```{r}
@@ -200,7 +199,6 @@ tabla6_or
 
 save_as_docx(flextable(tabla6_or), path = file.path(dir_out, "tabla6_M3_OR.docx"))
 ```
-
 
 ## AME
 
@@ -359,7 +357,7 @@ modelsummary(m4_19,
              output       = file.path(dir_out, "tabla7_M4_PACES_2019.docx"))
 ```
 
-###
+### 
 
 ```{r}
 interacciones <- c(
@@ -454,8 +452,7 @@ tabla7
 save_as_docx(flextable(tabla7), path = file.path(dir_out, "tabla7_M4_interacciones.docx"))
 ```
 
-# GRafico de interacción 
-
+# GRafico de interacción
 
 #### Probabilidades predichas con intervalos de confianza
 
@@ -469,18 +466,17 @@ pred_cived <- predictions(m_cived, re.form = NA,
                                              indice_aula_ind_cwc = mean(clima_cived) + c(-1, 1) * sd(clima_cived)))
 ```
 
-### Etiquetas 
+### Etiquetas
 
 ```{r}
 pred_fig <- as.data.frame(pred_cived) %>%
-  mutate(libros = factor(libro, levels = 0:1, labels = c("Pocos libros (<12)", "Muchos libros (>11")),
+  mutate(libros = factor(libro, levels = 0:1, labels = c("0 a 10 libros", "Más de 10 libros")),
          clima  = if_else(indice_aula_ind_cwc == min(indice_aula_ind_cwc),
                           "Clima bajo (−1 DE)", "Clima alto (+1 DE)"),
          clima  = factor(clima, levels = c("Clima bajo (−1 DE)", "Clima alto (+1 DE)")))
 
 pred_fig
 ```
-
 
 #### Subtitulo
 
@@ -518,4 +514,3 @@ fig_cived
 ggsave(file.path(dir_out, "figura_CIVED1999_clima_modera.png"), fig_cived,
        width = 12.5, height = 9.5, units = "cm", dpi = 300, bg = "white")
 ```
-
