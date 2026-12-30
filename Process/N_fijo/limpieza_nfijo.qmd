@@ -1,0 +1,60 @@
+---
+title: "Limpieza N fijo"
+format: html
+editor: visual
+---
+
+## Librerías
+
+```{r}
+pacman::p_load(dplyr, here, haven)
+```
+
+## Bases principales
+
+```{r}
+CIVED_1999 <- readRDS(here("output", "Principal", "data_procesada", "proc_CIVED_1999.rds"))
+ICCS_2009  <- readRDS(here("output", "Principal", "data_procesada", "proc_ICCS_2009.rds"))
+ICCS_2016  <- readRDS(here("output", "Principal", "data_procesada", "proc_ICCS_2016.rds"))
+PACES_2019 <- readRDS(here("output", "Principal", "data_procesada", "proc_PACES_2019.rds"))
+```
+
+## Variables de los modelos de cada estudio
+
+```{r}
+vars_cived <- c("voto", "id_colegio", "libro", "nivel_educ", "Sexo",
+                "indice_aula_ind_cwc", "aprendizaje_voto_cwc",
+                "clima_aula_escuela_gmc", "perp_aprendizaje_voto_esc_gmc")
+
+vars_09 <- c("voto", "id_colegio", "libro", "nivel_educ", "Sexo",
+             "indice_aula_ind_cwc", "participacion_voto_cwc", "asamblea_cwc",
+             "clima_aula_escuela_gmc", "tasa_voto_escuela_gmc", "tasa_asamblea_escuela_gmc")
+
+vars_16 <- c("voto", "id_colegio", "libro", "nivel_educ", "Sexo",
+             "indice_aula_ind_cwc", "participacion_voto_cwc", "asamblea_cwc", "aprendizaje_voto_cwc",
+             "clima_aula_escuela_gmc", "tasa_voto_escuela_gmc", "tasa_asamblea_escuela_gmc",
+             "perp_aprendizaje_voto_esc_gmc")
+
+vars_19 <- vars_09
+```
+
+## Muestra común (casos completos en todas las variables)
+
+```{r}
+nfijo_CIVED_1999 <- CIVED_1999 %>% filter(if_all(all_of(vars_cived), ~ !is.na(.x)))
+nfijo_ICCS_2009  <- ICCS_2009  %>% filter(if_all(all_of(vars_09), ~ !is.na(.x)))
+nfijo_ICCS_2016  <- ICCS_2016  %>% filter(if_all(all_of(vars_16), ~ !is.na(.x)))
+nfijo_PACES_2019 <- PACES_2019 %>% filter(if_all(all_of(vars_19), ~ !is.na(.x)))
+```
+
+## Guardar
+
+```{r}
+ruta_nfijo <- here("output", "N_fijo", "data_proc")
+dir.create(ruta_nfijo, showWarnings = FALSE, recursive = TRUE)
+
+saveRDS(nfijo_CIVED_1999, file.path(ruta_nfijo, "nfijo_CIVED_1999.rds"))
+saveRDS(nfijo_ICCS_2009,  file.path(ruta_nfijo, "nfijo_ICCS_2009.rds"))
+saveRDS(nfijo_ICCS_2016,  file.path(ruta_nfijo, "nfijo_ICCS_2016.rds"))
+saveRDS(nfijo_PACES_2019, file.path(ruta_nfijo, "nfijo_PACES_2019.rds"))
+```
