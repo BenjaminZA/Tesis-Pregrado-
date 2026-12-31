@@ -1,0 +1,127 @@
+---
+title: "Limpieza composición socioeconómica de la escuela"
+format: html
+editor: visual
+---
+
+## Librerías
+
+```{r}
+pacman::p_load(dplyr, here, haven, flextable)
+```
+
+## Bases
+
+```{r}
+CIVED_1999 <- zap_labels(readRDS(here("output", "Principal", "data_procesada", "proc_CIVED_1999.rds")))
+ICCS_2009  <- zap_labels(readRDS(here("output", "Principal", "data_procesada", "proc_ICCS_2009.rds")))
+ICCS_2016  <- zap_labels(readRDS(here("output", "Principal", "data_procesada", "proc_ICCS_2016.rds")))
+PACES_2019 <- zap_labels(readRDS(here("output", "Principal", "data_procesada", "proc_PACES_2019.rds")))
+
+nf_cived <- zap_labels(readRDS(here("output", "N_fijo", "data_proc", "nfijo_CIVED_1999.rds")))
+nf_09 <- zap_labels(readRDS(here("output", "N_fijo", "data_proc", "nfijo_ICCS_2009.rds")))
+nf_16 <- zap_labels(readRDS(here("output", "N_fijo", "data_proc", "nfijo_ICCS_2016.rds")))
+nf_19 <- zap_labels(readRDS(here("output", "N_fijo", "data_proc", "nfijo_PACES_2019.rds")))
+```
+
+## Proporciones por escuela, centradas en la gran media
+
+```{r}
+comp_cived <- CIVED_1999 %>%
+  group_by(id_colegio) %>%
+  summarise(prop_libro_esc = mean(libro, na.rm = TRUE),
+            prop_educ_esc  = mean(nivel_educ, na.rm = TRUE),
+            .groups = "drop") %>%
+  mutate(prop_libro_esc_gmc = (prop_libro_esc - mean(prop_libro_esc, na.rm = TRUE)) * 10,
+         prop_educ_esc_gmc  = (prop_educ_esc  - mean(prop_educ_esc,  na.rm = TRUE)) * 10)
+
+comp_09 <- ICCS_2009 %>%
+  group_by(id_colegio) %>%
+  summarise(prop_libro_esc = mean(libro, na.rm = TRUE),
+            prop_educ_esc  = mean(nivel_educ, na.rm = TRUE),
+            .groups = "drop") %>%
+  mutate(prop_libro_esc_gmc = (prop_libro_esc - mean(prop_libro_esc, na.rm = TRUE)) * 10,
+         prop_educ_esc_gmc  = (prop_educ_esc  - mean(prop_educ_esc,  na.rm = TRUE)) * 10)
+
+comp_16 <- ICCS_2016 %>%
+  group_by(id_colegio) %>%
+  summarise(prop_libro_esc = mean(libro, na.rm = TRUE),
+            prop_educ_esc  = mean(nivel_educ, na.rm = TRUE),
+            .groups = "drop") %>%
+  mutate(prop_libro_esc_gmc = (prop_libro_esc - mean(prop_libro_esc, na.rm = TRUE)) * 10,
+         prop_educ_esc_gmc  = (prop_educ_esc  - mean(prop_educ_esc,  na.rm = TRUE)) * 10)
+
+comp_19 <- PACES_2019 %>%
+  group_by(id_colegio) %>%
+  summarise(prop_libro_esc = mean(libro, na.rm = TRUE),
+            prop_educ_esc  = mean(nivel_educ, na.rm = TRUE),
+            .groups = "drop") %>%
+  mutate(prop_libro_esc_gmc = (prop_libro_esc - mean(prop_libro_esc, na.rm = TRUE)) * 10,
+         prop_educ_esc_gmc  = (prop_educ_esc  - mean(prop_educ_esc,  na.rm = TRUE)) * 10)
+```
+
+## Correlación entre las composiciones y con las variables de escuela
+
+```{r}
+esc_cived <- comp_cived %>%
+  left_join(CIVED_1999 %>% distinct(id_colegio, clima_aula_escuela_gmc, perp_aprendizaje_voto_esc_gmc), by = "id_colegio")
+
+esc_09 <- comp_09 %>%
+  left_join(ICCS_2009 %>% distinct(id_colegio, clima_aula_escuela_gmc, tasa_voto_escuela_gmc, tasa_asamblea_escuela_gmc), by = "id_colegio")
+
+esc_16 <- comp_16 %>%
+  left_join(ICCS_2016 %>% distinct(id_colegio, clima_aula_escuela_gmc, tasa_voto_escuela_gmc, tasa_asamblea_escuela_gmc, perp_aprendizaje_voto_esc_gmc), by = "id_colegio")
+
+esc_19 <- comp_19 %>%
+  left_join(PACES_2019 %>% distinct(id_colegio, clima_aula_escuela_gmc, tasa_voto_escuela_gmc, tasa_asamblea_escuela_gmc), by = "id_colegio")
+
+round(cor(select(esc_cived, -id_colegio, -prop_libro_esc_gmc, -prop_educ_esc_gmc), use = "pairwise.complete.obs"), 2)
+round(cor(select(esc_09,    -id_colegio, -prop_libro_esc_gmc, -prop_educ_esc_gmc), use = "pairwise.complete.obs"), 2)
+round(cor(select(esc_16,    -id_colegio, -prop_libro_esc_gmc, -prop_educ_esc_gmc), use = "pairwise.complete.obs"), 2)
+round(cor(select(esc_19,    -id_colegio, -prop_libro_esc_gmc, -prop_educ_esc_gmc), use = "pairwise.complete.obs"), 2)
+```
+
+```{r}
+tabla_cor <- bind_rows(
+  esc_cived %>% summarise(cohorte = "CIVED 1999", escuelas = n(),
+                          r_libro_educ  = cor(prop_libro_esc, prop_educ_esc, use = "complete.obs"),
+                          r_libro_clima = cor(prop_libro_esc, clima_aula_escuela_gmc, use = "complete.obs"),
+                          r_educ_clima  = cor(prop_educ_esc,  clima_aula_escuela_gmc, use = "complete.obs")),
+  esc_09 %>% summarise(cohorte = "ICCS 2009", escuelas = n(),
+                       r_libro_educ  = cor(prop_libro_esc, prop_educ_esc, use = "complete.obs"),
+                       r_libro_clima = cor(prop_libro_esc, clima_aula_escuela_gmc, use = "complete.obs"),
+                       r_educ_clima  = cor(prop_educ_esc,  clima_aula_escuela_gmc, use = "complete.obs")),
+  esc_16 %>% summarise(cohorte = "ICCS 2016", escuelas = n(),
+                       r_libro_educ  = cor(prop_libro_esc, prop_educ_esc, use = "complete.obs"),
+                       r_libro_clima = cor(prop_libro_esc, clima_aula_escuela_gmc, use = "complete.obs"),
+                       r_educ_clima  = cor(prop_educ_esc,  clima_aula_escuela_gmc, use = "complete.obs")),
+  esc_19 %>% summarise(cohorte = "PACES 2019", escuelas = n(),
+                       r_libro_educ  = cor(prop_libro_esc, prop_educ_esc, use = "complete.obs"),
+                       r_libro_clima = cor(prop_libro_esc, clima_aula_escuela_gmc, use = "complete.obs"),
+                       r_educ_clima  = cor(prop_educ_esc,  clima_aula_escuela_gmc, use = "complete.obs"))
+) %>%
+  mutate(vif_libro_educ = 1 / (1 - r_libro_educ^2)) %>%
+  mutate(across(starts_with(c("r_", "vif")), ~ round(.x, 2)))
+
+tabla_cor
+
+ruta_comp <- here("output", "Composicion")
+dir.create(file.path(ruta_comp, "data_proc"), showWarnings = FALSE, recursive = TRUE)
+dir.create(file.path(ruta_comp, "Modelos_escrito"), showWarnings = FALSE, recursive = TRUE)
+
+save_as_docx(flextable(tabla_cor), path = file.path(ruta_comp, "Modelos_escrito", "tabla_correlacion_composicion.docx"))
+```
+
+## Unir a la muestra de N fijo y guardar
+
+```{r}
+comp_CIVED_1999 <- nf_cived %>% left_join(comp_cived, by = "id_colegio")
+comp_ICCS_2009  <- nf_09    %>% left_join(comp_09,    by = "id_colegio")
+comp_ICCS_2016  <- nf_16    %>% left_join(comp_16,    by = "id_colegio")
+comp_PACES_2019 <- nf_19    %>% left_join(comp_19,    by = "id_colegio")
+
+saveRDS(comp_CIVED_1999, file.path(ruta_comp, "data_proc", "comp_CIVED_1999.rds"))
+saveRDS(comp_ICCS_2009,  file.path(ruta_comp, "data_proc", "comp_ICCS_2009.rds"))
+saveRDS(comp_ICCS_2016,  file.path(ruta_comp, "data_proc", "comp_ICCS_2016.rds"))
+saveRDS(comp_PACES_2019, file.path(ruta_comp, "data_proc", "comp_PACES_2019.rds"))
+```

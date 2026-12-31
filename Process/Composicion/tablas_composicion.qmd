@@ -1,0 +1,157 @@
+---
+title: "Tablas composición socioeconómica de la escuela"
+format: html
+editor: visual
+---
+
+## Librerías
+
+```{r}
+pacman::p_load(dplyr, tidyr, purrr, stringr, tibble, here, haven, lme4, marginaleffects, flextable)
+
+ruta_escrito <- here("output", "Composicion", "Modelos_escrito")
+dir.create(ruta_escrito, showWarnings = FALSE, recursive = TRUE)
+```
+
+## Modelos
+
+```{r}
+mf_cived <- readRDS(here("output", "N_fijo", "Modelos.rds", "modelos_CIVED_1999.rds"))
+mf_09    <- readRDS(here("output", "N_fijo", "Modelos.rds", "modelos_ICCS_2009.rds"))
+mf_16    <- readRDS(here("output", "N_fijo", "Modelos.rds", "modelos_ICCS_2016.rds"))
+mf_19    <- readRDS(here("output", "N_fijo", "Modelos.rds", "modelos_PACES_2019.rds"))
+
+mc_cived <- readRDS(here("output", "Composicion", "Modelos.rds", "modelos_CIVED_1999.rds"))
+mc_09    <- readRDS(here("output", "Composicion", "Modelos.rds", "modelos_ICCS_2009.rds"))
+mc_16    <- readRDS(here("output", "Composicion", "Modelos.rds", "modelos_ICCS_2016.rds"))
+mc_19    <- readRDS(here("output", "Composicion", "Modelos.rds", "modelos_PACES_2019.rds"))
+
+todos <- bind_rows(
+  tibble(cohorte = "CIVED 1999", version = "N fijo",      modelo = names(mf_cived), m = mf_cived),
+  tibble(cohorte = "ICCS 2009",  version = "N fijo",      modelo = names(mf_09),    m = mf_09),
+  tibble(cohorte = "ICCS 2016",  version = "N fijo",      modelo = names(mf_16),    m = mf_16),
+  tibble(cohorte = "PACES 2019", version = "N fijo",      modelo = names(mf_19),    m = mf_19),
+  tibble(cohorte = "CIVED 1999", version = "Composición", modelo = names(mc_cived), m = mc_cived),
+  tibble(cohorte = "ICCS 2009",  version = "Composición", modelo = names(mc_09),    m = mc_09),
+  tibble(cohorte = "ICCS 2016",  version = "Composición", modelo = names(mc_16),    m = mc_16),
+  tibble(cohorte = "PACES 2019", version = "Composición", modelo = names(mc_19),    m = mc_19)
+)
+
+coeficientes <- todos %>%
+  mutate(tab = map(m, ~ as.data.frame(summary(.x)$coefficients) %>% rownames_to_column("termino"))) %>%
+  select(cohorte, version, modelo, tab) %>%
+  unnest(tab) %>%
+  mutate(
+    OR        = exp(Estimate),
+    p         = `Pr(>|z|)`,
+    estrellas = case_when(p < .001 ~ "***", p < .01 ~ "**", p < .05 ~ "*", TRUE ~ ""),
+    celda     = paste0(sprintf("%.2f", OR), estrellas),
+    celda_ic  = paste0(celda, " [", sprintf("%.2f", exp(Estimate - 1.96 * `Std. Error`)), ", ",
+                       sprintf("%.2f", exp(Estimate + 1.96 * `Std. Error`)), "]")
+  )
+```
+
+## Tabla 1: efecto del origen individual antes y después de la composición (M1 y M1_comp)
+
+```{r}
+or_origen <- coeficientes %>%
+  filter(version == "Composición", modelo %in% c("M1", "M1_comp"), termino %in% c("libro", "nivel_educ")) %>%
+  select(cohorte, termino, modelo, celda_ic) %>%
+  pivot_wider(names_from = modelo, values_from = celda_ic, names_prefix = "OR_")
+
+ame_origen <- todos %>%
+  filter(version == "Composición", modelo %in% c("M1", "M1_comp")) %>%
+  mutate(ame = map(m, ~ as.data.frame(avg_comparisons(
+    .x,
+    variables = list(libro = 0:1, nivel_educ = 0:1),
+    re.form   = NA,
+    newdata   = zap_labels(.x@frame)
+  )))) %>%
+  select(cohorte, modelo, ame) %>%
+  unnest(ame) %>%
+  mutate(celda = sprintf("%.1f [%.1f, %.1f]", estimate * 100, conf.low * 100, conf.high * 100)) %>%
+  select(cohorte, termino = term, modelo, celda, estimate) %>%
+  pivot_wider(names_from = modelo, values_from = c(celda, estimate)) %>%
+  mutate(cambio_pp = round((estimate_M1_comp - estimate_M1) * 100, 1)) %>%
+  select(cohorte, termino, AME_M1 = celda_M1, AME_M1_comp = celda_M1_comp, cambio_pp)
+
+tabla_origen <- or_origen %>% left_join(ame_origen, by = c("cohorte", "termino"))
+
+tabla_origen
+
+save_as_docx(flextable(tabla_origen), path = file.path(ruta_escrito, "tabla1_origen_M1_M1comp.docx"))
+```
+
+## Tabla 2: resumen de M2, M3 y M4, sin y con control por composición
+
+```{r}
+tabla_resumen <- coeficientes %>%
+  filter(
+    (modelo == "M2" & termino != "(Intercept)" & !str_detect(termino, "^prop_")) |
+    (str_detect(modelo, "^M3") & str_detect(termino, "_gmc$") & !str_detect(termino, "^prop_")) |
+    (str_detect(modelo, "^M4") & str_detect(termino, ":"))
+  ) %>%
+  mutate(resultado = paste(OR > 1, p < .05)) %>%
+  select(cohorte, modelo, termino, version, celda, resultado) %>%
+  pivot_wider(names_from = version, values_from = c(celda, resultado)) %>%
+  mutate(mismo_resultado = if_else(`resultado_N fijo` == resultado_Composición, "Sí", "No")) %>%
+  select(cohorte, modelo, termino, `Sin composición` = `celda_N fijo`, `Con composición` = celda_Composición, mismo_resultado)
+
+tabla_resumen
+
+tabla_resumen %>% filter(mismo_resultado == "No")
+
+save_as_docx(flextable(tabla_resumen), path = file.path(ruta_escrito, "tabla2_resumen_M2_M4_composicion.docx"))
+```
+
+## Tabla 3: efectos de la composición
+
+```{r}
+tabla_composicion <- coeficientes %>%
+  filter(version == "Composición",
+         modelo %in% c("M1_comp", "M2") | str_detect(modelo, "^M3"),
+         str_detect(termino, "^prop_")) %>%
+  select(cohorte, modelo, termino, celda_ic) %>%
+  pivot_wider(names_from = termino, values_from = celda_ic)
+
+tabla_composicion
+
+save_as_docx(flextable(tabla_composicion), path = file.path(ruta_escrito, "tabla3_efectos_composicion.docx"))
+```
+
+## Tabla 4: ajuste y pruebas de razón de verosimilitud
+
+```{r}
+ajuste <- todos %>%
+  filter(version == "Composición", !modelo %in% c("M1_a", "M1_b")) %>%
+  mutate(
+    devianza = map_dbl(m, ~ -2 * as.numeric(logLik(.x))),
+    gl       = map_dbl(m, ~ attr(logLik(.x), "df")),
+    AIC      = map_dbl(m, AIC),
+    BIC      = map_dbl(m, BIC),
+    base     = case_when(
+      modelo == "M1"      ~ "M0",
+      modelo == "M1_comp" ~ "M1",
+      modelo == "M2"      ~ "M1_comp",
+      str_detect(modelo, "^M3") ~ "M2"
+    )
+  ) %>%
+  select(cohorte, modelo, devianza, gl, AIC, BIC, base)
+
+tabla_ajuste <- ajuste %>%
+  left_join(
+    ajuste %>% select(cohorte, base = modelo, devianza_base = devianza, gl_base = gl),
+    by = c("cohorte", "base")
+  ) %>%
+  mutate(
+    chi2   = devianza_base - devianza,
+    gl_dif = gl - gl_base,
+    p      = pchisq(chi2, gl_dif, lower.tail = FALSE)
+  ) %>%
+  select(cohorte, modelo, devianza, gl, AIC, BIC, base, chi2, gl_dif, p) %>%
+  mutate(across(c(devianza, AIC, BIC, chi2), ~ round(.x, 1)), p = round(p, 3))
+
+tabla_ajuste
+
+save_as_docx(flextable(tabla_ajuste), path = file.path(ruta_escrito, "tabla4_ajuste_composicion.docx"))
+```
