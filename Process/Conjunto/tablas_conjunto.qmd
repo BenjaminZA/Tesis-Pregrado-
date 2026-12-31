@@ -1,0 +1,111 @@
+---
+title: "Tablas modelo conjunto"
+format: html
+editor: visual
+---
+
+## Librerías
+
+```{r}
+pacman::p_load(dplyr, tidyr, purrr, stringr, tibble, here, lme4, flextable)
+
+ruta_escrito <- here("output", "Conjunto", "Modelos_escrito")
+```
+
+## Bases y modelos
+
+```{r}
+conjunta_clima <- readRDS(here("output", "Conjunto", "data_proc", "conjunta_clima.rds"))
+conjunta_tasas <- readRDS(here("output", "Conjunto", "data_proc", "conjunta_tasas.rds"))
+
+m <- readRDS(here("output", "Conjunto", "Modelos.rds", "modelos_conjunto.rds"))
+```
+
+## Tabla 1: muestra por año
+
+```{r}
+tabla1 <- bind_rows(
+  conjunta_clima %>% mutate(base = "Clima (4 estudios)"),
+  conjunta_tasas %>% mutate(base = "Tasas (3 estudios)")
+) %>%
+  group_by(base, estudio) %>%
+  summarise(estudiantes = n(),
+            escuelas    = n_distinct(id_colegio),
+            voto        = round(mean(voto) * 100, 1),
+            .groups = "drop")
+
+tabla1
+
+save_as_docx(autofit(theme_box(flextable(tabla1))),
+             path = file.path(ruta_escrito, "tabla1_muestra_conjunta.docx"))
+```
+
+## Tabla 2: prueba de la interacción triple (LRT)
+
+```{r}
+tabla2 <- tibble(
+  moderador = rep(c("Clima de aula escuela", "Tasa de votaciones", "Tasa de asambleas"), each = 2),
+  origen    = rep(c("Libros", "Educación padres"), times = 3),
+  base   = list(m$clima_libro_base,   m$clima_educ_base,   m$voto_libro_base,
+                m$voto_educ_base,     m$asamblea_libro_base, m$asamblea_educ_base),
+  triple = list(m$clima_libro_triple, m$clima_educ_triple, m$voto_libro_triple,
+                m$voto_educ_triple,   m$asamblea_libro_triple, m$asamblea_educ_triple)
+) %>%
+  mutate(
+    prueba     = map2(base, triple, anova),
+    AIC_base   = map_dbl(prueba, ~ .x$AIC[1]),
+    AIC_triple = map_dbl(prueba, ~ .x$AIC[2]),
+    BIC_base   = map_dbl(prueba, ~ .x$BIC[1]),
+    BIC_triple = map_dbl(prueba, ~ .x$BIC[2]),
+    chi2       = map_dbl(prueba, ~ .x$Chisq[2]),
+    gl         = map_dbl(prueba, ~ .x$Df[2]),
+    p          = map_dbl(prueba, ~ .x$`Pr(>Chisq)`[2])
+  ) %>%
+  select(-base, -triple, -prueba) %>%
+  mutate(across(c(AIC_base:chi2), ~ round(.x, 1)),
+         p = round(p, 3))
+
+tabla2
+
+save_as_docx(autofit(theme_box(flextable(tabla2))),
+             path = file.path(ruta_escrito, "tabla2_LRT_triple.docx"))
+```
+
+## Tabla 3: interacciones por año
+
+```{r}
+tabla3 <- tibble(modelo = names(m), mod = m) %>%
+  filter(str_detect(modelo, "triple|lineal")) %>%
+  mutate(coefs = map(mod, ~ {
+    s <- summary(.x)$coefficients
+    tibble(termino = rownames(s),
+           b  = s[, "Estimate"],
+           se = s[, "Std. Error"],
+           p  = s[, "Pr(>|z|)"])
+  })) %>%
+  select(-mod) %>%
+  unnest(coefs) %>%
+  filter(str_detect(termino, "gmc"), str_detect(termino, "libro|nivel_educ"), str_detect(termino, ":")) %>%
+  separate(modelo, into = c("moderador", "origen", "tipo"), sep = "_") %>%
+  mutate(
+    estrellas = case_when(p < .001 ~ "***", p < .01 ~ "**", p < .05 ~ "*", TRUE ~ ""),
+    celda = paste0(sprintf("%.2f", exp(b)), estrellas,
+                   " [", sprintf("%.2f", exp(b - 1.96 * se)), "; ", sprintf("%.2f", exp(b + 1.96 * se)), "]"),
+    termino = str_replace_all(termino, c("libro" = "Libros",
+                                         "nivel_educ" = "Educ. padres",
+                                         "clima_aula_escuela_gmc" = "Clima esc",
+                                         "tasa_voto_escuela_gmc" = "Tasa votaciones",
+                                         "tasa_asamblea_escuela_gmc" = "Tasa asambleas",
+                                         "anio_dec" = "Década",
+                                         "anio" = "Año ",
+                                         ":" = " × ")),
+    tipo = recode(tipo, triple = "Año categórico", lineal = "Año lineal")
+  ) %>%
+  select(moderador, origen, tipo, termino, celda, p) %>%
+  mutate(p = round(p, 3))
+
+tabla3
+
+save_as_docx(autofit(theme_box(flextable(tabla3))),
+             path = file.path(ruta_escrito, "tabla3_interacciones_por_anio.docx"))
+```

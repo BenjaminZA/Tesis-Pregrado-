@@ -1,0 +1,78 @@
+---
+title: "Limpieza base conjunta"
+format: html
+editor: visual
+---
+
+## Librerías
+
+```{r}
+pacman::p_load(dplyr, here, haven)
+```
+
+## Bases N fijo
+
+```{r}
+CIVED_1999 <- zap_labels(readRDS(here("output", "N_fijo", "data_proc", "nfijo_CIVED_1999.rds")))
+ICCS_2009  <- zap_labels(readRDS(here("output", "N_fijo", "data_proc", "nfijo_ICCS_2009.rds")))
+ICCS_2016  <- zap_labels(readRDS(here("output", "N_fijo", "data_proc", "nfijo_ICCS_2016.rds")))
+PACES_2019 <- zap_labels(readRDS(here("output", "N_fijo", "data_proc", "nfijo_PACES_2019.rds")))
+```
+
+## Variables
+
+```{r}
+vars_clima <- c("voto", "id_colegio", "libro", "nivel_educ", "Sexo",
+                "indice_aula_ind_cwc", "clima_aula_escuela_gmc")
+
+vars_tasas <- c(vars_clima,
+                "participacion_voto_cwc", "asamblea_cwc",
+                "tasa_voto_escuela_gmc", "tasa_asamblea_escuela_gmc")
+```
+
+## Base conjunta clima (1999, 2009, 2016, 2019)
+
+```{r}
+conjunta_clima <- bind_rows(
+  CIVED_1999 %>% select(all_of(vars_clima)) %>% mutate(id_colegio = as.character(id_colegio), estudio = "CIVED1999", anio = 1999),
+  ICCS_2009  %>% select(all_of(vars_clima)) %>% mutate(id_colegio = as.character(id_colegio), estudio = "ICCS2009",  anio = 2009),
+  ICCS_2016  %>% select(all_of(vars_clima)) %>% mutate(id_colegio = as.character(id_colegio), estudio = "ICCS2016",  anio = 2016),
+  PACES_2019 %>% select(all_of(vars_clima)) %>% mutate(id_colegio = as.character(id_colegio), estudio = "PACES2019", anio = 2019)
+) %>%
+  mutate(
+    id_colegio    = paste(estudio, id_colegio, sep = "_"),
+    id_estudiante = paste(estudio, row_number(), sep = "_"),
+    anio_dec      = (anio - 1999) / 10,
+    anio          = factor(anio, levels = c(1999, 2009, 2016, 2019))
+  )
+```
+
+## Base conjunta tasas (2009, 2016, 2019)
+
+```{r}
+conjunta_tasas <- bind_rows(
+  ICCS_2009  %>% select(all_of(vars_tasas)) %>% mutate(id_colegio = as.character(id_colegio), estudio = "ICCS2009",  anio = 2009),
+  ICCS_2016  %>% select(all_of(vars_tasas)) %>% mutate(id_colegio = as.character(id_colegio), estudio = "ICCS2016",  anio = 2016),
+  PACES_2019 %>% select(all_of(vars_tasas)) %>% mutate(id_colegio = as.character(id_colegio), estudio = "PACES2019", anio = 2019)
+) %>%
+  mutate(
+    id_colegio    = paste(estudio, id_colegio, sep = "_"),
+    id_estudiante = paste(estudio, row_number(), sep = "_"),
+    anio_dec      = (anio - 2009) / 10,
+    anio          = factor(anio, levels = c(2009, 2016, 2019))
+  )
+```
+
+## Revisión
+
+```{r}
+conjunta_clima %>% group_by(anio) %>% summarise(estudiantes = n(), escuelas = n_distinct(id_colegio))
+conjunta_tasas %>% group_by(anio) %>% summarise(estudiantes = n(), escuelas = n_distinct(id_colegio))
+```
+
+## Guardar
+
+```{r}
+saveRDS(conjunta_clima, here("output", "Conjunto", "data_proc", "conjunta_clima.rds"))
+saveRDS(conjunta_tasas, here("output", "Conjunto", "data_proc", "conjunta_tasas.rds"))
+```

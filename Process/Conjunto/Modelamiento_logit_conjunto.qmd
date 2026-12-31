@@ -1,0 +1,230 @@
+---
+title: "Modelamiento logit conjunto"
+format: html
+editor: visual
+---
+
+## Librerías
+
+```{r}
+pacman::p_load(dplyr, purrr, tibble, here, lme4, sjPlot, flextable, officer)
+```
+
+## Bases
+
+```{r}
+conjunta_clima <- readRDS(here("output", "Conjunto", "data_proc", "conjunta_clima.rds"))
+conjunta_tasas <- readRDS(here("output", "Conjunto", "data_proc", "conjunta_tasas.rds"))
+```
+
+## Rutas y control
+
+```{r}
+ruta_modelos <- here("output", "Conjunto", "Modelos_logit")
+ruta_rds     <- here("output", "Conjunto", "Modelos.rds")
+
+ctrl_bobyqa <- glmerControl(optimizer = "bobyqa", optCtrl = list(maxfun = 2e5))
+```
+
+## Clima de aula de escuela (1999-2019)
+
+### Libros
+
+```{r}
+clima_libro_base <- glmer(
+  voto ~ libro * clima_aula_escuela_gmc + libro * anio + clima_aula_escuela_gmc * anio +
+    nivel_educ + Sexo + indice_aula_ind_cwc + (1 + libro | id_colegio),
+  data = conjunta_clima, family = binomial, control = ctrl_bobyqa
+)
+
+clima_libro_triple <- glmer(
+  voto ~ libro * clima_aula_escuela_gmc * anio +
+    nivel_educ + Sexo + indice_aula_ind_cwc + (1 + libro | id_colegio),
+  data = conjunta_clima, family = binomial, control = ctrl_bobyqa
+)
+
+clima_libro_lineal <- glmer(
+  voto ~ libro * clima_aula_escuela_gmc * anio_dec +
+    nivel_educ + Sexo + indice_aula_ind_cwc + (1 + libro | id_colegio),
+  data = conjunta_clima, family = binomial, control = ctrl_bobyqa
+)
+```
+
+### Educación de los padres
+
+```{r}
+clima_educ_base <- glmer(
+  voto ~ nivel_educ * clima_aula_escuela_gmc + nivel_educ * anio + clima_aula_escuela_gmc * anio +
+    libro + Sexo + indice_aula_ind_cwc + (1 + nivel_educ | id_colegio),
+  data = conjunta_clima, family = binomial, control = ctrl_bobyqa
+)
+
+clima_educ_triple <- glmer(
+  voto ~ nivel_educ * clima_aula_escuela_gmc * anio +
+    libro + Sexo + indice_aula_ind_cwc + (1 + nivel_educ | id_colegio),
+  data = conjunta_clima, family = binomial, control = ctrl_bobyqa
+)
+
+clima_educ_lineal <- glmer(
+  voto ~ nivel_educ * clima_aula_escuela_gmc * anio_dec +
+    libro + Sexo + indice_aula_ind_cwc + (1 + nivel_educ | id_colegio),
+  data = conjunta_clima, family = binomial, control = ctrl_bobyqa
+)
+```
+
+## Tasa de votaciones en la escuela (2009-2019)
+
+### Libros
+
+```{r}
+voto_libro_base <- glmer(
+  voto ~ libro * tasa_voto_escuela_gmc + libro * anio + tasa_voto_escuela_gmc * anio +
+    nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + libro | id_colegio),
+  data = conjunta_tasas, family = binomial, control = ctrl_bobyqa
+)
+
+voto_libro_triple <- glmer(
+  voto ~ libro * tasa_voto_escuela_gmc * anio +
+    nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + libro | id_colegio),
+  data = conjunta_tasas, family = binomial, control = ctrl_bobyqa
+)
+
+voto_libro_lineal <- glmer(
+  voto ~ libro * tasa_voto_escuela_gmc * anio_dec +
+    nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + libro | id_colegio),
+  data = conjunta_tasas, family = binomial, control = ctrl_bobyqa
+)
+```
+
+### Educación de los padres
+
+```{r}
+voto_educ_base <- glmer(
+  voto ~ nivel_educ * tasa_voto_escuela_gmc + nivel_educ * anio + tasa_voto_escuela_gmc * anio +
+    libro + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + nivel_educ | id_colegio),
+  data = conjunta_tasas, family = binomial, control = ctrl_bobyqa
+)
+
+voto_educ_triple <- glmer(
+  voto ~ nivel_educ * tasa_voto_escuela_gmc * anio +
+    libro + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + nivel_educ | id_colegio),
+  data = conjunta_tasas, family = binomial, control = ctrl_bobyqa
+)
+
+voto_educ_lineal <- glmer(
+  voto ~ nivel_educ * tasa_voto_escuela_gmc * anio_dec +
+    libro + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + nivel_educ | id_colegio),
+  data = conjunta_tasas, family = binomial, control = ctrl_bobyqa
+)
+```
+
+## Tasa de asambleas en la escuela (2009-2019)
+
+### Libros
+
+```{r}
+asamblea_libro_base <- glmer(
+  voto ~ libro * tasa_asamblea_escuela_gmc + libro * anio + tasa_asamblea_escuela_gmc * anio +
+    nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + libro | id_colegio),
+  data = conjunta_tasas, family = binomial, control = ctrl_bobyqa
+)
+
+asamblea_libro_triple <- glmer(
+  voto ~ libro * tasa_asamblea_escuela_gmc * anio +
+    nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + libro | id_colegio),
+  data = conjunta_tasas, family = binomial, control = ctrl_bobyqa
+)
+
+asamblea_libro_lineal <- glmer(
+  voto ~ libro * tasa_asamblea_escuela_gmc * anio_dec +
+    nivel_educ + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + libro | id_colegio),
+  data = conjunta_tasas, family = binomial, control = ctrl_bobyqa
+)
+```
+
+### Educación de los padres
+
+```{r}
+asamblea_educ_base <- glmer(
+  voto ~ nivel_educ * tasa_asamblea_escuela_gmc + nivel_educ * anio + tasa_asamblea_escuela_gmc * anio +
+    libro + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + nivel_educ | id_colegio),
+  data = conjunta_tasas, family = binomial, control = ctrl_bobyqa
+)
+
+asamblea_educ_triple <- glmer(
+  voto ~ nivel_educ * tasa_asamblea_escuela_gmc * anio +
+    libro + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + nivel_educ | id_colegio),
+  data = conjunta_tasas, family = binomial, control = ctrl_bobyqa
+)
+
+asamblea_educ_lineal <- glmer(
+  voto ~ nivel_educ * tasa_asamblea_escuela_gmc * anio_dec +
+    libro + Sexo + indice_aula_ind_cwc + participacion_voto_cwc + asamblea_cwc + (1 + nivel_educ | id_colegio),
+  data = conjunta_tasas, family = binomial, control = ctrl_bobyqa
+)
+```
+
+## Lista de modelos
+
+```{r}
+modelos_conjunto <- list(
+  clima_libro_base = clima_libro_base, clima_libro_triple = clima_libro_triple, clima_libro_lineal = clima_libro_lineal,
+  clima_educ_base  = clima_educ_base,  clima_educ_triple  = clima_educ_triple,  clima_educ_lineal  = clima_educ_lineal,
+  voto_libro_base  = voto_libro_base,  voto_libro_triple  = voto_libro_triple,  voto_libro_lineal  = voto_libro_lineal,
+  voto_educ_base   = voto_educ_base,   voto_educ_triple   = voto_educ_triple,   voto_educ_lineal   = voto_educ_lineal,
+  asamblea_libro_base = asamblea_libro_base, asamblea_libro_triple = asamblea_libro_triple, asamblea_libro_lineal = asamblea_libro_lineal,
+  asamblea_educ_base  = asamblea_educ_base,  asamblea_educ_triple  = asamblea_educ_triple,  asamblea_educ_lineal  = asamblea_educ_lineal
+)
+
+saveRDS(modelos_conjunto, file.path(ruta_rds, "modelos_conjunto.rds"))
+```
+
+## Convergencia
+
+```{r}
+convergencia <- imap_dfr(modelos_conjunto, ~ tibble(
+  modelo   = .y,
+  nobs     = nobs(.x),
+  singular = isSingular(.x),
+  aviso    = if (is.null(unlist(.x@optinfo$conv$lme4$messages))) "ninguno"
+             else paste(unlist(.x@optinfo$conv$lme4$messages), collapse = " | ")
+))
+
+convergencia
+
+doc <- body_add_flextable(read_docx(), autofit(theme_box(flextable(convergencia))))
+print(doc, target = file.path(ruta_modelos, "convergencia_conjunto.docx"))
+```
+
+## Tablas completas
+
+```{r}
+etiquetas <- c("Base", "Triple (año categórico)", "Triple (año lineal)")
+
+tab_model(
+  clima_libro_base, clima_libro_triple, clima_libro_lineal,
+  clima_educ_base,  clima_educ_triple,  clima_educ_lineal,
+  show.re.var = TRUE, show.icc = TRUE, show.r2 = TRUE, show.aic = TRUE,
+  show.ci = FALSE, show.p = FALSE, p.style = "stars",
+  dv.labels = c(paste("Libros -", etiquetas), paste("Educ -", etiquetas)),
+  file = file.path(ruta_modelos, "modelos_conjunto_clima_glm.doc")
+)
+
+tab_model(
+  voto_libro_base, voto_libro_triple, voto_libro_lineal,
+  voto_educ_base,  voto_educ_triple,  voto_educ_lineal,
+  show.re.var = TRUE, show.icc = TRUE, show.r2 = TRUE, show.aic = TRUE,
+  show.ci = FALSE, show.p = FALSE, p.style = "stars",
+  dv.labels = c(paste("Libros -", etiquetas), paste("Educ -", etiquetas)),
+  file = file.path(ruta_modelos, "modelos_conjunto_votaciones_glm.doc")
+)
+
+tab_model(
+  asamblea_libro_base, asamblea_libro_triple, asamblea_libro_lineal,
+  asamblea_educ_base,  asamblea_educ_triple,  asamblea_educ_lineal,
+  show.re.var = TRUE, show.icc = TRUE, show.r2 = TRUE, show.aic = TRUE,
+  show.ci = FALSE, show.p = FALSE, p.style = "stars",
+  dv.labels = c(paste("Libros -", etiquetas), paste("Educ -", etiquetas)),
+  file = file.path(ruta_modelos, "modelos_conjunto_asambleas_glm.doc")
+)
+```
